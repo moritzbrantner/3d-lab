@@ -138,7 +138,7 @@ jobs:
         bun install
         (cd web && bun install)
       browser: true
-      browser_bun_version: "1.4.4"
+      browser_bun_version: latest
       browser_site_directory: web/out
       browser_port: 4173
       browser_ready_path: /renderer-performance/
