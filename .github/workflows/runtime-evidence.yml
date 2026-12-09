@@ -40,6 +40,22 @@ jobs:
       - name: Install pinned runtime-profiler
         run: cargo install --git https://github.com/moritzbrantner/runtime-profiler --rev "$RUNTIME_PROFILER_REV" --locked
 
+      - name: Let a base pinning the yanked serde 1.0.229 resolve
+        # serde 1.0.229 (with serde_core and serde_derive) was yanked (#204). A base from before #205
+        # pins it exactly and has no lockfile, so it takes the same release from its git commit. The
+        # next step commits the patch with the workload. Bases after #205 pin 1.0.230 and skip this.
+        run: |
+          if grep -rqs --include=Cargo.toml '"=1.0.229"' reference; then
+            mkdir -p reference/.cargo
+            cat >> reference/.cargo/config.toml <<'EOF'
+          [patch.crates-io]
+          serde = { git = "https://github.com/serde-rs/serde", rev = "7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8" }
+          serde_core = { git = "https://github.com/serde-rs/serde", rev = "7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8" }
+          serde_derive = { git = "https://github.com/serde-rs/serde", rev = "7fc3b4c30c94f73a96ebd1553f2b090d928fc3a8" }
+          EOF
+            git -C reference add .cargo/config.toml
+          fi
+
       - name: Give the base the identical scene-export workload
         run: |
           mkdir -p reference/profiles/runtime-profiler reference/scripts
