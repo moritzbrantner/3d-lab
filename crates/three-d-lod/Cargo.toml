@@ -10,4 +10,4 @@ meshopt = "=0.7.0"
 three-d-core = { path = "../three-d-core" }
 
 [dev-dependencies]
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
