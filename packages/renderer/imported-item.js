@@ -4,8 +4,8 @@
 // shared GPU resources and parents per-instance roots. Which item goes to which joint, with
 // which transform and which item frame, is consumer data.
 import * as THREE from "three"
-import {disposeDecoded} from "./download-bundle.js"
-import {adaptStaticGlb} from "./static-glb.js"
+import {disposeDecoded} from "./decoded-resources.js"
+import {decodeStaticAsset} from "./static-glb-adapter.js"
 import {createIndexedMeshGeometry} from "./mesh-geometry.js"
 import {createMaterial} from "./materials.js"
 
@@ -18,7 +18,8 @@ export function matrixFrom(values, what, fail) {
 
 /** Lower a static item GLB once; instances share its geometry and materials. */
 export async function loadImportedItem(glb, resourceKey, fail) {
-  const asset = await adaptStaticGlb(glb, {resourceKey})
+  const asset = await decodeStaticAsset(glb, {resourceKey}, {item: true})
+  if (asset.gltf) return loadDecodedItem(asset.gltf, asset.resourceKey, fail)
   const frames = new Map()
   for (const node of asset.nodes) {
     if (node.name === null) continue
@@ -101,9 +102,9 @@ export function attachToJoint(joint, item, {frame, socketMatrix}, fail) {
   })
 }
 
-/** Retain the standard Three.js decode of a compressed item, including its textures. */
+/** Retain the standard Three.js decode of a compressed or textured item, including its textures. */
 export function loadDecodedItem(gltf, resourceKey, fail) {
-  const frames = {}
+  const frames = Object.create(null)
   try {
     gltf.scene.updateMatrixWorld(true)
     gltf.scene.traverse(node => {

@@ -7,6 +7,10 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { sha256Hex } from "./content-hash.js";
 import { assembleGlb } from "./bundle-glb.js";
 
+import { disposeDecoded, disposePendingDecode } from "./decoded-resources.js";
+
+export { disposeDecoded };
+
 const decodedExtensions = new Set([
   "EXT_meshopt_compression",
   "KHR_mesh_quantization",
@@ -83,42 +87,6 @@ export function bindSharedAnimations(target, clips, fail) {
   ];
   target.buffers = [...(target.buffers ?? []), ...(clips.buffers ?? [])];
   target.animations = [...(target.animations ?? []), ...animations];
-}
-/** One disposal per shared GPU resource, also used when admission fails after decoding. */
-export function disposeDecoded(gltf) {
-  const resources = new Set();
-  const images = new Set();
-  for (const scene of gltf.scenes ?? [gltf.scene]) {
-    scene.traverse((node) => {
-      if (node.geometry) {
-        resources.add(node.geometry);
-      }
-      if (node.skeleton) {
-        resources.add(node.skeleton);
-      }
-      for (const material of node.material
-        ? Array.isArray(node.material)
-          ? node.material
-          : [node.material]
-        : []) {
-        resources.add(material);
-        for (const value of Object.values(material)) {
-          if (value?.isTexture) {
-            resources.add(value);
-            if (value.image?.close) {
-              images.add(value.image);
-            }
-          }
-        }
-      }
-    });
-  }
-  for (const resource of resources) {
-    resource.dispose();
-  }
-  for (const image of images) {
-    image.close();
-  }
 }
 /** Normalize decoded accessors without reinterpreting transforms, skinning or clips. */
 async function canonicalDocument(gltf, uri, fail) {
@@ -348,62 +316,7 @@ export async function loadDownloadBundle(bundle, options, fail, character) {
     if (gltf) {
       disposeDecoded(gltf);
     }
-    // GLTFLoader may reject after some sibling primitives/textures have loaded.
-    // Observe only already-started dependencies; never initiate new loads on failure.
-    if (!gltf && parser) {
-      const pending = [];
-      for (const kind of ["mesh", "material", "texture"]) {
-        const field = kind === "mesh" ? "meshes" : `${kind}s`;
-        for (let i = 0; i < (parser.json[field] ?? []).length; i++) {
-          const promise = parser.cache.get(`${kind}:${i}`);
-          if (promise) {
-            pending.push(promise);
-          }
-        }
-      }
-      for (const value of Object.values(parser.primitiveCache)) {
-        pending.push(value.promise);
-      }
-      const resources = new Set();
-      const collect = (value) => {
-        if (value?.isObject3D) {
-          value.traverse((node) => {
-            if (node.geometry) {
-              resources.add(node.geometry);
-            }
-            if (node.material) {
-              for (const material of Array.isArray(node.material)
-                ? node.material
-                : [node.material]) {
-                collect(material);
-              }
-            }
-          });
-        }
-        if (value?.isMaterial) {
-          resources.add(value);
-          for (const texture of Object.values(value)) {
-            if (texture?.isTexture) {
-              resources.add(texture);
-            }
-          }
-        }
-        if (value?.isTexture || value?.isBufferGeometry) {
-          resources.add(value);
-        }
-        if (Array.isArray(value)) {
-          value.forEach(collect);
-        }
-      };
-      for (const result of await Promise.allSettled(pending)) {
-        if (result.status === "fulfilled") {
-          collect(result.value);
-        }
-      }
-      for (const resource of resources) {
-        resource.dispose();
-      }
-    }
+    if (!gltf && parser) await disposePendingDecode(parser);
     throw error;
   } finally {
     if (clips) {

@@ -307,3 +307,24 @@ if (import.meta.main) {
   }
   console.log(`wrote ${Object.keys(STATIC_GLB_FIXTURES).join(", ")} to ${directory}`);
 }
+
+// One 1x1 RGBA (128,128,255,255) PNG deliberately reused as both sRGB
+// base color and linear data. A single mutable texture cannot serve both.
+export function texturedRockDocument() {
+  const { json, binary } = rockDocument();
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNoaPj/HwAGggL/s75RMwAAAABJRU5ErkJggg==", "base64");
+  const bufferView = json.bufferViews.push({ buffer: 0, byteOffset: binary.length, byteLength: png.length }) - 1;
+  json.buffers[0].byteLength += png.length;
+  json.images = [{ bufferView, mimeType: "image/png" }];
+  json.samplers = [{ wrapS: 33071, wrapT: 33648, magFilter: 9728, minFilter: 9729 }];
+  json.textures = [{ source: 0, sampler: 0 }];
+  const material = json.materials[0];
+  Object.assign(material.pbrMetallicRoughness, {
+    baseColorTexture: { index: 0 }, metallicRoughnessTexture: { index: 0 }, metallicFactor: 0.25,
+  });
+  Object.assign(material, {
+    alphaMode: "MASK", alphaCutoff: 0.4,
+    normalTexture: { index: 0, scale: 0.6 }, occlusionTexture: { index: 0, strength: 0.75 },
+  });
+  return { json, binary: Buffer.concat([binary, png]) };
+}

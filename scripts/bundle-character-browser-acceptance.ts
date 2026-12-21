@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
+import { encodeGlb, texturedRockDocument } from "./static-glb-fixtures.mjs";
 import { splitGlbToBundle } from "./lib/gltf-resources-bundle.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -14,6 +15,16 @@ await mkdir(output, { recursive: true });
 const fox = new Uint8Array(await readFile(resolve(root, "fixtures/imported-character/fox.glb")));
 const bundle = splitGlbToBundle(fox);
 const items = splitGlbToBundle(new Uint8Array(await readFile(resolve(root, "fixtures/static-glb/tree.glb"))), "equipment.tree");
+const rock = texturedRockDocument();
+const textured = splitGlbToBundle(encodeGlb(rock.json, rock.binary), "equipment.rock");
+const foliage = texturedRockDocument();
+delete foliage.json.meshes[0].primitives[0].attributes.TANGENT;
+foliage.json.materials[0].pbrMetallicRoughness.baseColorFactor[3] = 0.2;
+const masked = splitGlbToBundle(encodeGlb(foliage.json, foliage.binary), "equipment.rock", "masked");
+for (const variant of [textured, masked]) {
+  items.manifest.assets.push(...variant.manifest.assets);
+  for (const [path, bytes] of variant.files) items.files.set(path, bytes);
+}
 const requests: string[] = [];
 const pageErrors: string[] = [];
 const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
@@ -97,6 +108,55 @@ try {
     const empty = draw([]), drawn = draw([a]);
     let visible = 0; for (let i = 0; i < drawn.length; i += 4) if (drawn[i] !== empty[i] || drawn[i + 1] !== empty[i + 1] || drawn[i + 2] !== empty[i + 2]) visible++;
     check(visible > 64, "bundle character is not visibly rendered");
+    // A masked item shares one image between color and linear PBR slots.
+    const source = { manifest: itemManifest, key: "equipment.rock", readResource: readItem };
+    const rock = await module.adaptImportedItemBundle(source);
+    const first = rock.createInstance(), secondRock = rock.createInstance();
+    const surface = first.root.children[0], pbr = surface.material;
+    check(surface.geometry === secondRock.root.children[0].geometry && pbr === secondRock.root.children[0].material, "item resources duplicated");
+    check(surface.geometry.attributes.tangent.itemSize === 4 && pbr.normalScale.x === 0.6, "normal map tangent or scale lost");
+    check(pbr.map.colorSpace === THREE.SRGBColorSpace && pbr.map.flipY === false, "base color sampling");
+    check(pbr.map.wrapS === THREE.ClampToEdgeWrapping && pbr.map.wrapT === THREE.MirroredRepeatWrapping &&
+      pbr.map.magFilter === THREE.NearestFilter && pbr.map.minFilter === THREE.LinearFilter, "sampler lost");
+    check(pbr.aoMap === pbr.roughnessMap && pbr.aoMap === pbr.metalnessMap && pbr.normalMap === pbr.aoMap &&
+      pbr.aoMap.colorSpace === THREE.NoColorSpace && pbr.aoMap.image === pbr.map.image, "ORM or color space alias");
+    check(pbr.metalness === 0.25 && pbr.roughness === 0.85 && pbr.aoMapIntensity === 0.75 &&
+      pbr.alphaTest === 0.4 && pbr.side === THREE.DoubleSide && pbr.color.r === 0.25, "item factors lost");
+    const rockCamera = new THREE.PerspectiveCamera(45, 640 / 480, 0.01, 10);
+    rockCamera.position.set(0, 0.5, 2); rockCamera.updateMatrixWorld();
+    const frame = { viewMatrix: rockCamera.matrixWorldInverse.toArray(), projectionMatrix: rockCamera.projectionMatrix.toArray() };
+    const centerPixel = (roots: any[]) => {
+      renderer.renderImportedRoots({ camera: frame, roots });
+      const pixel = new Uint8Array(4);
+      gl.readPixels(320, 240, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      return pixel;
+    };
+    const background = centerPixel([]), blue = centerPixel([first.root]);
+    check(blue[2] > blue[0] && blue[2] !== background[2], "blue base color was not sampled");
+    const masked = await module.adaptImportedItemBundle({ ...source, variant: "masked" });
+    const foliage = masked.createInstance();
+    check(foliage.root.children[0].material.normalScale.y === -0.6 && pbr.normalScale.y === 0.6,
+      "normal orientation differs from Three.js tangent policy");
+    check(centerPixel([foliage.root]).every((value, i) => value === background[i]), "alpha mask did not discard");
+    masked.dispose();
+    const disposed = [surface.geometry, pbr, pbr.map, pbr.aoMap].map(resource => {
+      let count = 0;
+      resource.addEventListener("dispose", () => { count++; });
+      return () => count;
+    });
+    first.dispose();
+    check(disposed.every(count => count() === 0), "instance released shared resources");
+    const bitmap = pbr.map.image;
+    rock.dispose(); rock.dispose();
+    check(disposed.every(count => count() === 1) && bitmap.width === 0, "item disposal leaked or repeated");
+    const corrupt = async (path: string) => {
+      const bytes = await readItem(path);
+      if (path.endsWith(".png")) new Uint8Array(bytes).fill(0);
+      return bytes;
+    };
+    let imageError;
+    try { await module.adaptImportedItemBundle({ ...source, readResource: corrupt }); } catch (error) { imageError = error; }
+    check(/image could not be decoded/.test(String(imageError)), "missing image silently degraded to factor-only shading");
     const rejections: Record<string, string> = {};
     const expectRejection = async (name: string, pattern: RegExp, source: any) => {
       let error: unknown; try { await module.adaptImportedCharacterBundle(source); } catch (e) { error = e; }

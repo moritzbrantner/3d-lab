@@ -5,7 +5,7 @@ import * as THREE from "three"
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js"
 import {clone as cloneSkeleton} from "three/examples/jsm/utils/SkeletonUtils.js"
 import init, {CharacterAsset} from "./imported-character-wasm/character.js"
-import {disposeDecoded} from "./download-bundle.js"
+import {disposeDecoded} from "./decoded-resources.js"
 import {attachToJoint, matrixFrom} from "./imported-item.js"
 
 let initialized
