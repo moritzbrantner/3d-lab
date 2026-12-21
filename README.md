@@ -182,8 +182,13 @@ See [`docs/contracts/editor-model.md`](docs/contracts/editor-model.md) for the a
 See [`ROADMAP.md`](ROADMAP.md) for the next implementation slices.
 
 Validated imported characters use `@moritzbrantner/three-d-renderer/imported-character`.
-Build its live Rust browser bridge with `bun run build:imported-character-wasm`;
-run the actual consumer contract with
+Build its live Rust browser bridge with `bun run build:imported-character-wasm`
+(needs the `wasm32-unknown-unknown` target and `wasm-bindgen` 0.2.130; the root `test`
+and web `dev`/`build` scripts run it first). The generated bridge is not committed:
+consumers install the built package from the `dist/three-d-renderer` branch as
+`github:moritzbrantner/3d-lab#<dist/three-d-renderer commit>`, which
+`.github/workflows/package-dist.yml` publishes from every relevant push to `main`.
+Run the actual consumer contract with
 `bun scripts/imported-character-browser-acceptance.ts target/imported-character-browser-acceptance`.
 See the browser renderer contract for retained resources, independent poses and native adapter limits.
 Rigid, node-animated (unskinned) characters such as asset-tooling `zoo-animals` use the same

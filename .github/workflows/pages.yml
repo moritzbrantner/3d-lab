@@ -8,6 +8,7 @@ on:
     paths:
       - "package.json"
       - "packages/renderer/**"
+      - "crates/**"
       - "web/**"
       - "fixtures/lod/**"
       - "fixtures/playback/**"
@@ -33,6 +34,7 @@ jobs:
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: latest
+      - uses: ./.github/actions/setup-character-wasm
       - name: Install reusable renderer dependencies
         working-directory: .
         run: bun install

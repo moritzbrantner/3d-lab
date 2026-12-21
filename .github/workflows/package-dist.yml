@@ -1,0 +1,44 @@
+name: Package distribution
+
+# Publishes packages/renderer with its freshly built imported-character WASM bridge
+# to the fast-forward-only dist/three-d-renderer branch. Consumers install
+# github:moritzbrantner/3d-lab#<dist/three-d-renderer commit>.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "package.json"
+      - "README.md"
+      - "packages/renderer/**"
+      - "crates/**"
+      - "Cargo.toml"
+      - "scripts/build-imported-character-wasm.mjs"
+      - "scripts/publish-renderer-dist.ts"
+      - ".github/actions/setup-character-wasm/**"
+      - ".github/workflows/package-dist.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: package-distribution
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+      - uses: ./.github/actions/setup-character-wasm
+      - run: bun install
+      - name: Test reusable renderer contract
+        run: bun run test
+      - name: Publish dist/three-d-renderer
+        run: bun run dist:git --skip-build --push | tee -a "$GITHUB_STEP_SUMMARY"

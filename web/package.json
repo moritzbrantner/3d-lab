@@ -7,8 +7,8 @@
     "build": "next build",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "predev": "bun ../scripts/sync-web-animation-fixtures.mjs",
-    "prebuild": "bun ../scripts/sync-web-animation-fixtures.mjs"
+    "predev": "bun ../scripts/sync-web-animation-fixtures.mjs && (cd .. && bun run build:imported-character-wasm)",
+    "prebuild": "bun ../scripts/sync-web-animation-fixtures.mjs && (cd .. && bun run build:imported-character-wasm)"
   },
   "dependencies": {
     "@moritzbrantner/three-d-renderer": "file:..",

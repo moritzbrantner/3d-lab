@@ -1,0 +1,15 @@
+name: Set up imported-character WASM toolchain
+description: >-
+  Installs the Rust wasm32 target and the wasm-bindgen CLI that
+  `bun run build:imported-character-wasm` needs. The generated bridge is not
+  committed, so every job that tests, builds or publishes the renderer builds it.
+runs:
+  using: composite
+  steps:
+    - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      with:
+        targets: wasm32-unknown-unknown
+    # Must match the exact wasm-bindgen pin in crates/three-d-character-wasm/Cargo.toml.
+    - uses: taiki-e/install-action@1e29709c0ec63babbe8f266397a465f29a825f91 # v2.87.31
+      with:
+        tool: wasm-bindgen@0.2.130
