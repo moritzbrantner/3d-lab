@@ -96,7 +96,10 @@ The repository root is the reusable package. Downstream consumers should pin an 
 
 ```bash
 bun install
+bun run test:browser   # every Chromium acceptance in sequence (needs Playwright Chromium + the WASM toolchain)
 ```
+
+`bun run test:browser [output-root]` (`scripts/browser-acceptance.ts`) builds the WASM bridge once, fetches the rolling Ranger inputs once and runs the presentation smoke and all character/bundle acceptances; CI runs it as the `browser-acceptance` job. Add new functional browser acceptance there, not to the timing workflow.
 
 The renderer receives explicit view/projection and model matrices. It must not become an alternate authority for camera, transform, simulation, placement, or physics semantics.
 
