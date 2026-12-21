@@ -1,0 +1,42 @@
+{
+  "name": "@moritzbrantner/three-d-renderer",
+  "version": "0.1.0",
+  "type": "module",
+  "private": false,
+  "files": [
+    "packages/renderer"
+  ],
+  "exports": {
+    ".": {
+      "types": "./packages/renderer/index.d.ts",
+      "import": "./packages/renderer/index.js"
+    },
+    "./rigid-skin": {
+      "types": "./packages/renderer/rigid-skin.d.ts",
+      "import": "./packages/renderer/rigid-skin.js"
+    },
+    "./weighted-skin": {
+      "types": "./packages/renderer/weighted-skin.d.ts",
+      "import": "./packages/renderer/weighted-skin.js"
+    },
+    "./static-glb": {
+      "types": "./packages/renderer/static-glb.d.ts",
+      "import": "./packages/renderer/static-glb.js"
+    },
+    "./flipbook": {
+      "types": "./packages/renderer/flipbook.d.ts",
+      "import": "./packages/renderer/flipbook.js"
+    },
+    "./imported-character": {
+      "types": "./packages/renderer/imported-character.d.ts",
+      "import": "./packages/renderer/imported-character.js"
+    },
+    "./inspection-character": {
+      "types": "./packages/renderer/inspection-character.d.ts",
+      "import": "./packages/renderer/inspection-character.js"
+    }
+  },
+  "dependencies": {
+    "three": "0.187.0"
+  }
+}
