@@ -39,6 +39,7 @@
   "scripts": {
     "pretest": "bun run build:imported-character-wasm",
     "test": "bun test packages/renderer",
+    "test:browser": "bun scripts/browser-acceptance.ts",
     "bench:character-pose": "bun scripts/character-pose-evidence.mjs",
     "build:imported-character-wasm": "bun scripts/build-imported-character-wasm.mjs",
     "dist:git": "bun scripts/publish-renderer-dist.ts"
