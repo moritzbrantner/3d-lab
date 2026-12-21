@@ -37,9 +37,11 @@
     }
   },
   "scripts": {
+    "pretest": "bun run build:imported-character-wasm",
     "test": "bun test packages/renderer",
     "bench:character-pose": "bun scripts/character-pose-evidence.mjs",
-    "build:imported-character-wasm": "bun scripts/build-imported-character-wasm.mjs"
+    "build:imported-character-wasm": "bun scripts/build-imported-character-wasm.mjs",
+    "dist:git": "bun scripts/publish-renderer-dist.ts"
   },
   "dependencies": {
     "three": "0.187.0"

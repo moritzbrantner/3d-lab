@@ -42,6 +42,8 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
 
+      - uses: ./candidate/.github/actions/setup-character-wasm
+
       - name: Install pinned runtime-profiler
         run: cargo install --git https://github.com/moritzbrantner/runtime-profiler --rev "$RUNTIME_PROFILER_REV" --locked
 
