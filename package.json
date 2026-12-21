@@ -47,6 +47,6 @@
     "three": "0.187.0"
   },
   "devDependencies": {
-    "playwright": "1.66.0"
+    "playwright": "1.66.1"
   }
 }
