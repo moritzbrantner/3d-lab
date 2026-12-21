@@ -1,14 +1,13 @@
+import {disposeDecoded, disposePendingDecode} from "./decoded-resources.js"
+import {validateItemTexture, separateColorAndDataMaps} from "./static-item-material.js"
 import * as THREE from "three"
 import {GLTFLoader} from "three/examples/jsm/loaders/GLTFLoader.js"
 import {sha256Hex} from "./content-hash.js"
 import {ThreeRendererContractError} from "./frame-validation.js"
 
-// Static GLB adapter: lowers one already validated, self-contained GLB into immutable renderer
-// descriptors (scene-node hierarchy, indexed mesh geometry, and factor-only materials) once, so
-// callers submit them every frame without reparsing. Three.js GLTFLoader is used only to decode
-// the GLB container and accessors; hierarchy, transforms, materials, and the supported-feature
-// boundary are lowered here from the glTF JSON, mirroring `three-d-formats`. See
-// docs/contracts/browser-renderer.md#static-glb-assets.
+// Static descriptors and imported items share container, accessor and hierarchy
+// validation. Only the item path can own a decoded Three.js scene and its textures.
+// See docs/contracts/browser-renderer.md#static-glb-assets.
 
 const GLB_MAGIC = 0x46546c67
 const JSON_CHUNK = 0x4e4f534a
@@ -133,7 +132,9 @@ function requireIndex(value, length, label) {
  * unsupported content fails deliberately instead of degrading. Returns the default scene's
  * root nodes and the optional extensions that were present but not used.
  */
-function preflight(json, binLength) {
+function preflight(json, binLength, item) {
+  const textured = new Set()
+  const masked = new Set()
   const asset = requireObject(json.asset, "static GLB asset")
   if (typeof asset.version !== "string" || !asset.version.startsWith("2.")) {
     fail("static GLB asset.version must be 2.x")
@@ -192,10 +193,18 @@ function preflight(json, binLength) {
     if (material.pbrMetallicRoughness !== undefined) requireObject(material.pbrMetallicRoughness, `${label} pbrMetallicRoughness`)
     for (const [group, slot] of MATERIAL_TEXTURES) {
       const owner = group === null ? material : material[group]
-      if (owner?.[slot] !== undefined) fail(`${label} uses ${slot}; textured materials are not supported yet`)
+      if (owner?.[slot] === undefined) continue
+      if (!item || slot === "emissiveTexture") fail(`${label} uses ${slot}; textured materials are unsupported here`)
+      validateItemTexture(json, owner[slot], slot, label, fail)
+      textured.add(index)
     }
-    if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE") {
-      fail(`${label} alphaMode ${String(material.alphaMode)} is unsupported; only OPAQUE is rendered`)
+    if (item && material.alphaMode === "MASK") {
+      masked.add(index)
+      if (material.alphaCutoff !== undefined && (!Number.isFinite(material.alphaCutoff) || material.alphaCutoff < 0)) {
+        fail(`${label} alphaCutoff must be finite and non-negative`)
+      }
+    } else if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE") {
+      fail(`${label} alphaMode ${String(material.alphaMode)} is unsupported; expected ${item ? "OPAQUE or MASK" : "OPAQUE"}`)
     }
     if (material.doubleSided !== undefined && typeof material.doubleSided !== "boolean") fail(`${label} doubleSided must be a boolean`)
     // Mirrors `three-d-formats`, which rejects any non-zero emissive factor: emissive semantics
@@ -248,6 +257,7 @@ function preflight(json, binLength) {
           fail(`${label} ${semantic} accessor ${accessor} uses an unsupported encoding (${String(definition.type)}, componentType ${String(definition.componentType)}${normalized ? ", normalized" : ""})`)
         }
       }
+      if (textured.has(primitive.material) && attributes.TEXCOORD_0 === undefined) fail(`${label} textured material requires TEXCOORD_0`)
       if (primitive.material !== undefined) requireIndex(primitive.material, materials.length, `${label} material`)
     })
   })
@@ -279,7 +289,9 @@ function preflight(json, binLength) {
     if (seenRoots.has(root)) fail(`scene root node ${root} is listed more than once`)
     seenRoots.add(root)
   }
-  return {roots, ignoredExtensions}
+  const retainScene = meshes.some(mesh => mesh.primitives.some(primitive =>
+    textured.has(primitive.material) || masked.has(primitive.material)))
+  return {roots, ignoredExtensions, retainScene}
 }
 
 /**
@@ -313,9 +325,26 @@ function coreGlb(bytes, json) {
 async function decodeGltf(bytes, json) {
   // A fresh copy, so the loader never observes caller-owned memory after this call.
   const buffer = coreGlb(bytes, json).buffer
+  const manager = new THREE.LoadingManager()
+  let failedImage = false
+  manager.onError = url => {
+    failedImage = true
+    if (url.startsWith("blob:")) URL.revokeObjectURL(url)
+  }
+  let parser, gltf
+  const loader = new GLTFLoader(manager).register(value => {
+    parser = value
+    return {name: "static-item-cleanup"}
+  })
   try {
-    return await new GLTFLoader().parseAsync(buffer, "")
+    gltf = await loader.parseAsync(buffer, "")
+    // GLTFLoader can resolve a material with a null map after an image failure.
+    const textures = await Promise.all(Object.values(parser.textureCache))
+    if (failedImage || textures.some(texture => !texture)) fail("static GLB image could not be decoded")
+    return gltf
   } catch (error) {
+    if (gltf) disposeDecoded(gltf)
+    else if (parser) await disposePendingDecode(parser)
     return fail(`static GLB could not be decoded: ${error?.message ?? String(error)}`)
   }
 }
@@ -351,15 +380,16 @@ function readTuples(attribute, size, label) {
 const scratchColor = new THREE.Color()
 
 /** glTF COLOR_0 is linear; the renderer mesh contract takes sRGB components. */
-function readSrgbColors(attribute, label) {
-  const colors = new Array(attribute.count)
+function readSrgbColors(attribute, label, validateOnly = false) {
+  const colors = validateOnly ? null : new Array(attribute.count)
   for (let index = 0; index < attribute.count; index += 1) {
-    const linear = [attribute.getX(index), attribute.getY(index), attribute.getZ(index)]
-    // The alpha of a VEC4 COLOR_0 is dropped (only OPAQUE renders) but checked like RGB first.
-    const checked = attribute.itemSize === 4 ? [...linear, attribute.getW(index)] : linear
-    requireFinite(checked, label)
-    if (checked.some((value) => value < 0 || value > 1)) fail(`${label} components must be between 0 and 1`)
-    scratchColor.setRGB(linear[0], linear[1], linear[2], THREE.LinearSRGBColorSpace)
+    for (let channel = 0; channel < attribute.itemSize; channel++) {
+      const value = attribute.getComponent(index, channel)
+      if (!Number.isFinite(value)) fail(`${label} contains a non-finite value`)
+      if (value < 0 || value > 1) fail(`${label} components must be between 0 and 1`)
+    }
+    if (validateOnly) continue
+    scratchColor.setRGB(attribute.getX(index), attribute.getY(index), attribute.getZ(index), THREE.LinearSRGBColorSpace)
     const srgb = {r: 0, g: 0, b: 0}
     scratchColor.getRGB(srgb, THREE.SRGBColorSpace)
     colors[index] = Object.freeze([clamp01(srgb.r), clamp01(srgb.g), clamp01(srgb.b)])
@@ -371,7 +401,7 @@ function clamp01(value) {
   return Math.min(1, Math.max(0, value))
 }
 
-async function lowerPrimitive(parser, primitive, resourceKey, label) {
+async function lowerPrimitive(parser, primitive, resourceKey, label, retainScene) {
   const attributes = primitive.attributes
   const accessor = async (index) => {
     try {
@@ -382,8 +412,7 @@ async function lowerPrimitive(parser, primitive, resourceKey, label) {
   }
   const positionAttribute = await accessor(attributes.POSITION)
   if (positionAttribute.itemSize !== 3 || positionAttribute.count === 0) fail(`${label} POSITION must be non-empty VEC3`)
-  const positions = readTuples(positionAttribute, 3, `${label} POSITION`)
-  const vertexCount = positions.length
+  const vertexCount = positionAttribute.count
 
   const aligned = async (semantic, itemSizes) => {
     if (attributes[semantic] === undefined) return null
@@ -393,39 +422,48 @@ async function lowerPrimitive(parser, primitive, resourceKey, label) {
     }
     return attribute
   }
-  const normals = readTuples(await aligned("NORMAL", [3]), 3, `${label} NORMAL`)
+  const normalAttribute = await aligned("NORMAL", [3])
   const uvAttribute = await aligned("TEXCOORD_0", [2])
   const colorAttribute = await aligned("COLOR_0", [3, 4])
-  // TANGENT is validated like the Rust loader (aligned, and every component finite, as
-  // `three-d-core` checks each `Tangent4`) but not carried: tangents only serve normal maps, which
-  // this adapter rejects until a textured-material contract exists.
+  // The retained Three.js geometry carries the authored tangent when present.
   const tangentAttribute = await aligned("TANGENT", [4])
   if (tangentAttribute) requireFiniteComponents(tangentAttribute, 4, `${label} TANGENT`)
 
-  let indices
-  if (primitive.indices === undefined) {
-    indices = Array.from({length: vertexCount}, (_, index) => index)
-  } else {
-    const indexAttribute = await accessor(primitive.indices)
-    if (indexAttribute.itemSize !== 1) fail(`${label} indices must be SCALAR`)
-    indices = Array.from({length: indexAttribute.count}, (_, index) => indexAttribute.getX(index))
-  }
-  if (indices.length === 0 || indices.length % 3 !== 0) fail(`${label} must contain whole triangles`)
-  for (const index of indices) {
+  const indexAttribute = primitive.indices === undefined ? null : await accessor(primitive.indices)
+  if (indexAttribute && indexAttribute.itemSize !== 1) fail(`${label} indices must be SCALAR`)
+  const count = indexAttribute?.count ?? vertexCount
+  if (count === 0 || count % 3 !== 0) fail(`${label} must contain whole triangles`)
+  const indices = retainScene ? null : new Array(count)
+  for (let i = 0; i < count; i++) {
+    const index = indexAttribute ? indexAttribute.getX(i) : i
     if (!Number.isSafeInteger(index) || index < 0 || index >= vertexCount) {
       fail(`${label} index ${index} does not reference an existing vertex`)
     }
+    if (indices) indices[i] = index
   }
 
   const min = [Infinity, Infinity, Infinity]
   const max = [-Infinity, -Infinity, -Infinity]
-  for (const position of positions) {
-    for (let axis = 0; axis < 3; axis += 1) {
-      min[axis] = Math.min(min[axis], position[axis])
-      max[axis] = Math.max(max[axis], position[axis])
+  const positions = retainScene ? null : new Array(vertexCount)
+  for (let i = 0; i < vertexCount; i++) {
+    const position = positions ? [] : null
+    for (let axis = 0; axis < 3; axis++) {
+      const component = positionAttribute.getComponent(i, axis)
+      if (!Number.isFinite(component)) fail(`${label} POSITION contains a non-finite value`)
+      min[axis] = Math.min(min[axis], component)
+      max[axis] = Math.max(max[axis], component)
+      if (position) position.push(component)
     }
+    if (positions) positions[i] = Object.freeze(position)
   }
-
+  if (retainScene) {
+    requireFiniteComponents(normalAttribute, 3, `${label} NORMAL`)
+    if (uvAttribute) requireFiniteComponents(uvAttribute, 2, `${label} TEXCOORD_0`)
+    if (colorAttribute) readSrgbColors(colorAttribute, `${label} COLOR_0`, true)
+    return {bounds: freezeBounds(min, max)}
+  }
+  Object.freeze(positions)
+  const normals = readTuples(normalAttribute, 3, `${label} NORMAL`)
   const geometry = {kind: "mesh", resourceKey, positions, indices: Object.freeze(indices), normals}
   if (uvAttribute) geometry.uvs = readTuples(uvAttribute, 2, `${label} TEXCOORD_0`)
   if (colorAttribute) geometry.colors = readSrgbColors(colorAttribute, `${label} COLOR_0`)
@@ -517,18 +555,35 @@ const freezeMatrix = (matrix) => Object.freeze(matrix.toArray())
  * @param {{resourceKey?: string}} [options]
  */
 export async function adaptStaticGlb(source, options = {}) {
+  return decodeStaticAsset(source, options)
+}
+
+// Only imported items can retain a decoded scene. Never emit a descriptor
+// that silently discards a texture or an alpha mask.
+export async function decodeStaticAsset(source, options, {item = false} = {}) {
   const bytes = toBytes(source)
   requireObject(options, "static GLB adapt options")
   if (options.resourceKey !== undefined && (typeof options.resourceKey !== "string" || options.resourceKey.trim() === "")) {
     fail("static GLB resourceKey must be a non-empty string")
   }
   const {json, binLength} = readGlbDocument(bytes)
-  const {roots, ignoredExtensions} = preflight(json, binLength)
+  const {roots, ignoredExtensions, retainScene} = preflight(json, binLength, item)
   // Computed in script: `crypto.subtle` is missing outside secure contexts (plain-http pages).
   const resourceKey = options.resourceKey ?? `glb-sha256:${sha256Hex(bytes)}`
-  const {parser} = await decodeGltf(bytes, json)
-
   const materials = Object.freeze(list(json, "materials", "static GLB").map(lowerMaterial))
+  const gltf = await decodeGltf(bytes, json)
+  try {
+    const asset = await lowerScene(gltf.parser, json, roots, resourceKey, ignoredExtensions, materials, retainScene)
+    if (!retainScene) return asset
+    separateColorAndDataMaps(gltf)
+    return {gltf, resourceKey}
+  } catch (error) {
+    disposeDecoded(gltf)
+    throw error
+  }
+}
+
+async function lowerScene(parser, json, roots, resourceKey, ignoredExtensions, materials, retainScene) {
   const primitiveCache = new Map()
   const lowered = async (meshIndex, primitiveIndex) => {
     const key = `${meshIndex}/${primitiveIndex}`
@@ -536,7 +591,7 @@ export async function adaptStaticGlb(source, options = {}) {
       const primitive = json.meshes[meshIndex].primitives[primitiveIndex]
       primitiveCache.set(
         key,
-        lowerPrimitive(parser, primitive, `${resourceKey}#mesh=${meshIndex}/primitive=${primitiveIndex}`, `mesh ${meshIndex} primitive ${primitiveIndex}`),
+        lowerPrimitive(parser, primitive, `${resourceKey}#mesh=${meshIndex}/primitive=${primitiveIndex}`, `mesh ${meshIndex} primitive ${primitiveIndex}`, retainScene),
       )
     }
     return primitiveCache.get(key)
@@ -552,7 +607,7 @@ export async function adaptStaticGlb(source, options = {}) {
     const local = localMatrix(node, index)
     const world = requireFiniteMatrix(parentWorld.clone().multiply(local), `node ${index} asset-space matrix`)
     const children = list(node, "children", `node ${index}`)
-    nodes.push(
+    if (!retainScene) nodes.push(
       Object.freeze({
         index,
         name: typeof node.name === "string" ? node.name : null,
@@ -577,7 +632,7 @@ export async function adaptStaticGlb(source, options = {}) {
             assetMax[axis] = Math.max(assetMax[axis], corner.getComponent(axis))
           }
         }
-        drawables.push(
+        if (!retainScene) drawables.push(
           Object.freeze({
             id: `node=${index}/mesh=${node.mesh}/primitive=${primitiveIndex}`,
             node: index,
@@ -594,8 +649,9 @@ export async function adaptStaticGlb(source, options = {}) {
     for (const child of children) await visit(child, index, world)
   }
   for (const root of roots) await visit(root, null, new THREE.Matrix4())
-  if (drawables.length === 0) fail("static GLB default scene contains no mesh primitives")
+  if (primitiveCache.size === 0) fail("static GLB default scene contains no mesh primitives")
   requireFinite([...assetMin, ...assetMax], "static GLB asset-space bounds")
+  if (retainScene) return
 
   return Object.freeze({
     resourceKey,
