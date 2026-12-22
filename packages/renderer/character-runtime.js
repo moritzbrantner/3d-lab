@@ -8,11 +8,6 @@ import init, {CharacterAsset} from "./imported-character-wasm/character.js"
 import {disposeDecoded} from "./decoded-resources.js"
 import {attachToJoint, matrixFrom} from "./imported-item.js"
 
-let initialized
-function initialize() {
-  initialized ??= init()
-  return initialized
-}
 /** Copy caller bytes so later caller mutation cannot change what is checked and parsed. */
 export function copyBytes(source, fail) {
   if (source instanceof ArrayBuffer) return new Uint8Array(source.slice(0))
@@ -28,7 +23,9 @@ export async function loadCharacterRuntime(bytes, fail, decoded) {
   let authority
   let gltf = decoded
   try {
-    await initialize()
+    // `init` loads the WASM once and, after a failed load (for example offline), retries on the
+    // next call. Caching its promise here would make that failure permanent.
+    await init()
     authority = new CharacterAsset(bytes)
     gltf ??= await new GLTFLoader().parseAsync(bytes.buffer, "")
   } catch (error) {

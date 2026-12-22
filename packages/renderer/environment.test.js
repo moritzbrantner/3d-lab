@@ -251,6 +251,16 @@ describe("renderer scene environment", () => {
   })
 })
 
+test("disposing the environment frees the sun's shadow map", () => {
+  const {environment} = fixture()
+  const map = new THREE.WebGLRenderTarget(8, 8)
+  let freed = 0
+  map.addEventListener("dispose", () => { freed += 1 })
+  environment.sun.shadow.map = map
+  environment.dispose()
+  expect(freed).toBe(1)
+})
+
 describe("renderer environment validation", () => {
   test("accepts a complete environment and a frame without one", () => {
     expect(validateRenderFrame(frame(DUSK)).environment).toBe(DUSK)

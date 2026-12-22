@@ -67,6 +67,14 @@ describe("instance batch sync", () => {
     expect(state.mesh.userData).toBe(userData)
   })
 
+  test("drops the batch's userData once it is omitted, but not marks the consumer set itself", () => {
+    const sync = (state, extra) => syncInstanceBatch(state, batch(1, extra), geometry, material, writeTranslation, scratch()).state
+    const marked = sync(sync(undefined, {userData: {shadowCascades: 2}}), {})
+    expect(marked.mesh.userData).toEqual({})
+    marked.mesh.userData.own = true
+    expect(sync(marked, {}).mesh.userData).toEqual({own: true})
+  })
+
   test("skips re-upload while the revision is unchanged and uploads when it changes", () => {
     const first = syncInstanceBatch(
       undefined,

@@ -45,7 +45,7 @@ export function syncInstanceBatch(state, batch, geometry, material, writeMatrix,
     if (count > 0) mesh.computeBoundingSphere()
   }
   mesh.name = batch.name ?? batch.id
-  if (batch.userData !== undefined) mesh.userData = batch.userData
+  syncUserData(mesh, batch.userData)
   mesh.visible = batch.visible !== false && count > 0
 
   return {
@@ -54,6 +54,16 @@ export function syncInstanceBatch(state, batch, geometry, material, writeMatrix,
     created,
     uploaded: upload,
   }
+}
+
+/**
+ * The mesh carries the submitted `userData` only while a frame gives one. A mesh that never got
+ * one is left alone, so marks a consumer's `draw` sets itself survive.
+ */
+export function syncUserData(mesh, userData) {
+  if (userData !== undefined) mesh.userData = userData
+  else if (mesh.submittedUserData !== undefined) mesh.userData = {}
+  mesh.submittedUserData = userData
 }
 
 /**

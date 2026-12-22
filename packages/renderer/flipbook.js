@@ -77,7 +77,9 @@ export function sampleFlipbook(layout, playback, time) {
     return {phase: "expired", age, frame: -1, loop: playback.loops - 1, progress: 1}
   }
   const loop = Math.min(playback.loops - 1, Math.floor(age / playback.duration))
-  const loopAge = age - loop * playback.duration
+  // At a loop boundary the division above can round up to a loop that `loop * duration` says has
+  // not started, or the reverse, which puts the age slightly outside the loop.
+  const loopAge = Math.min(playback.duration, Math.max(0, age - loop * playback.duration))
   const progress = loopAge / playback.duration
   const frame = Math.min(layout.frameCount - 1, Math.floor(progress * layout.frameCount))
   return {phase: "active", age, frame, loop, progress}

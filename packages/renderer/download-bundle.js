@@ -79,6 +79,21 @@ export function bindSharedAnimations(target, clips, fail) {
       ...(accessor.bufferView === undefined
         ? {}
         : { bufferView: accessor.bufferView + viewOffset }),
+      ...(accessor.sparse === undefined
+        ? {}
+        : {
+            sparse: {
+              ...accessor.sparse,
+              indices: {
+                ...accessor.sparse.indices,
+                bufferView: accessor.sparse.indices.bufferView + viewOffset,
+              },
+              values: {
+                ...accessor.sparse.values,
+                bufferView: accessor.sparse.values.bufferView + viewOffset,
+              },
+            },
+          }),
     })),
   ];
   target.bufferViews = [
