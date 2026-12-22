@@ -59,6 +59,18 @@ test("shared clips bind authored names, not entry-local node indices", () => {
   ]);
   expect(clips.animations[0].channels[0].target.node).toBe(0);
 });
+test("shared clips keep sparse accessors on their own buffer views", () => {
+  const { target, clips } = documents();
+  Object.assign(target, { bufferViews: [{ buffer: 0 }, { buffer: 0 }], accessors: [{ count: 1 }] });
+  const sparse = { count: 1, indices: { bufferView: 0, componentType: 5123 }, values: { bufferView: 1 } };
+  Object.assign(clips, { bufferViews: [{ buffer: 0 }, { buffer: 0 }], accessors: [{ count: 2, sparse }] });
+  bindSharedAnimations(target, clips, fail);
+  expect((target as any).accessors[1].sparse).toEqual({
+    count: 1,
+    indices: { bufferView: 2, componentType: 5123 },
+    values: { bufferView: 3 },
+  });
+});
 test("shared clips reject missing/ambiguous joints and duplicate clips before mutation", () => {
   for (const nodes of [[{ name: "hand" }], [{ name: "hip" }, { name: "hip" }]]) {
     const { target, clips } = documents();
