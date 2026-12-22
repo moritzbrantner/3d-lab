@@ -34,6 +34,13 @@ describe("flipbook sampling", () => {
     expect(sampleFlipbook(layout, looping, 2).phase).toBe("expired")
   })
 
+  test("stays on a real frame at loop boundaries that floating point cannot represent", () => {
+    // 0.35 / 0.01 rounds to 35 although 35 * 0.01 > 0.35; 0.59 / 0.01 rounds below 59.
+    const looping = compileFlipbookPlayback({startTime: 0, duration: 0.01, loops: 100})
+    expect(sampleFlipbook(layout, looping, 0.35)).toMatchObject({phase: "active", frame: 0, progress: 0})
+    expect(sampleFlipbook(layout, looping, 0.59)).toMatchObject({phase: "active", frame: 3, progress: 1})
+  })
+
   test("seek and update partitions are independent", () => {
     const times = Array.from({length: 41}, (_, index) => 9.9 + index * 0.0175)
     const forward = times.map((time) => sampleFlipbook(layout, playback, time))

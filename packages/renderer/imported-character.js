@@ -92,13 +92,13 @@ async function readBundleGlb(bundle, onProgress, options = {}, character = false
   let loadedBytes = 0
   onProgress({loadedBytes, totalBytes})
   const bytesByUri = new Map()
-  for (const resource of resources) {
+  await Promise.all(resources.map(async resource => {
     const bytes = toBytes(await readResource(resource.path), `bundle resource ${resource.path}`)
     if (bytes.byteLength !== resource.byteLength) fail(`bundle resource ${resource.path} has ${bytes.byteLength} bytes, declared ${resource.byteLength}`)
     bytesByUri.set(resource.uri, bytes)
     loadedBytes += bytes.byteLength
     onProgress({loadedBytes, totalBytes})
-  }
+  }))
   for (const clips of libraryJson) bindSharedAnimations(json, clips, fail)
   const identity = libraries.length === 0 ? entry : {
     ...entry,

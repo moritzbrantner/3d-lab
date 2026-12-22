@@ -207,5 +207,9 @@ export function createSceneEnvironment(scene, {background = null, shadows = fals
       if (applyFog(value.fog ?? null)) updates += 1
       return updates
     },
+    /** Free the sun's shadow map, which three's renderer does not own. */
+    dispose() {
+      sun.dispose()
+    },
   }
 }

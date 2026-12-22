@@ -4,7 +4,7 @@ import {createSceneEnvironment} from "./environment.js"
 import {createMaterial, instanceBatchMaterialNode, materialKey} from "./materials.js"
 import {createIndexedMeshGeometry} from "./mesh-geometry.js"
 import {projectWorldPointUnchecked} from "./projection.js"
-import {attachInstanceBatchResult, syncInstanceBatch} from "./instance-batches.js"
+import {attachInstanceBatchResult, syncInstanceBatch, syncUserData} from "./instance-batches.js"
 import {createCosmeticEffectLayer} from "./cosmetic-effects.js"
 import {
   failContract,
@@ -312,7 +312,7 @@ export function createThreeSceneRenderer(canvas, options = {}) {
         mesh.material = nextMaterial
       }
       mesh.name = node.name ?? node.id
-      if (node.userData !== undefined) mesh.userData = node.userData
+      syncUserData(mesh, node.userData)
       syncNodeTransform(mesh, node, transformScratch)
       mesh.visible = node.visible !== false
     }
@@ -469,6 +469,7 @@ export function createThreeSceneRenderer(canvas, options = {}) {
       for (const material of materials.values()) material.dispose()
       for (const state of instanceBatches.values()) state.mesh.dispose()
       effectLayer.dispose()
+      sceneEnvironment.dispose()
       renderer.dispose()
       objects.clear()
       instanceBatches.clear()
