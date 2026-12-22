@@ -3,7 +3,7 @@ mod ik;
 use ik::IkLayers;
 use std::rc::Rc;
 use three_d_animation::ik::{IkRig, IkWorkspace};
-use three_d_animation::{ClipBlendWorkspace, Transform};
+use three_d_animation::{ClipBlendWorkspace, Transform, blend_poses};
 use three_d_formats::{ImportedCharacter, load_gltf_imported_character};
 use three_d_playback::{CrossFade, PlaybackClock, TransitionClock, TransitionCurve};
 use wasm_bindgen::prelude::*;
@@ -48,6 +48,7 @@ impl CharacterAsset {
             pose: corrected,
             playback: None,
             fade: None,
+            interrupted: None,
             rig,
             ik: IkLayers::default(),
             workspace,
@@ -63,6 +64,9 @@ pub struct CharacterInstance {
     pose: Vec<Transform>,
     playback: Option<(usize, PlaybackClock)>,
     fade: Option<(usize, usize, CrossFade)>,
+    /// The blended pose at which a new transition interrupted a running one. While set, `fade`
+    /// blends from this pose instead of its outgoing clip, so the character does not jump.
+    interrupted: Option<Vec<Transform>>,
     rig: IkRig,
     ik: IkLayers,
     workspace: IkWorkspace,
@@ -83,7 +87,13 @@ impl CharacterInstance {
     ) -> Result<Vec<Transform>, JsValue> {
         let base: Vec<_> = self.data.nodes.iter().map(|n| n.local).collect();
         let mut pose = base.clone();
-        if let Some((from, to, fade)) = fade {
+        if let (Some((_, to, fade)), Some(from)) = (fade, &self.interrupted) {
+            let mut target = base;
+            fade.to_clock()
+                .sample(&self.data.rig.animations()[to], &mut target)
+                .map_err(error)?;
+            blend_poses(from, &target, fade.transition().weight(), &mut pose).map_err(error)?;
+        } else if let Some((from, to, fade)) = fade {
             fade.sample(
                 &self.data.rig.animations()[from],
                 &self.data.rig.animations()[to],
@@ -138,6 +148,7 @@ impl CharacterInstance {
         self.commit(pose)?;
         self.playback = Some((index, clock));
         self.fade = None;
+        self.interrupted = None;
         Ok(())
     }
     pub fn transition(&mut self, clip: &str, seconds: f64) -> Result<(), JsValue> {
@@ -151,6 +162,7 @@ impl CharacterInstance {
         let target = PlaybackClock::from_clip(&self.data.rig.animations()[index]).map_err(error)?;
         let transition =
             TransitionClock::new(seconds as f32, TransitionCurve::Linear).map_err(error)?;
+        self.interrupted = self.fade.is_some().then(|| self.base.clone());
         self.fade = Some((from, index, CrossFade::new(clock, target, transition)));
         Ok(())
     }
@@ -172,6 +184,9 @@ impl CharacterInstance {
         self.commit(pose)?;
         self.playback = playback;
         self.fade = fade;
+        if self.fade.is_none() {
+            self.interrupted = None;
+        }
         Ok(())
     }
     /// Replace the IK layers applied over every sampled pose (JSON array; `[]` clears).
