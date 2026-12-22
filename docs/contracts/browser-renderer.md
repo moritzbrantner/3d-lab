@@ -191,7 +191,8 @@ primitives receive sequential indices through the existing format lowering rule.
 `AnimationClip`, `world_matrices`, `SkinInfluence`, `Skeleton`, `RiggedAsset`,
 `PlaybackClock` and `CrossFade` own validation/sampling/composition/timing. Instances
 seek named clips, transition with the existing linear crossfade and advance measured
-nonnegative deltas. Invalid calls preserve the previously valid pose/clock. JS applies
+nonnegative deltas. A transition started while another one runs blends from the pose
+shown at that moment, held still. Invalid calls preserve the previously valid pose/clock. JS applies
 Rust local matrices to decoded Three objects; GLTFLoader/SkeletonUtils only decode
 GPU resources and clone distinct scene/skeleton instances sharing geometry, materials,
 textures and influences. No AnimationMixer or JavaScript keyframe sampler is used.

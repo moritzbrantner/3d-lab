@@ -202,6 +202,15 @@ export function createThreeSceneRenderer(canvas, options = {}) {
   const geometries = new Map()
   const materials = new Map()
   const liveCaches = {objects, instanceBatches, geometries, materials}
+  // Three deletes a shader program with its last material. A node whose color or opacity changes
+  // every frame replaces its material every frame, so an evicted material is disposed only after
+  // the draw in which its successor takes over the program. Otherwise each frame compiles it anew.
+  const retiredMaterials = []
+  const retireMaterial = (material) => retiredMaterials.push(material)
+  function disposeRetiredMaterials() {
+    for (const material of retiredMaterials) material.dispose()
+    retiredMaterials.length = 0
+  }
   const transformScratch = {
     translation: new THREE.Vector3(),
     rotation: new THREE.Quaternion(),
@@ -370,7 +379,7 @@ export function createThreeSceneRenderer(canvas, options = {}) {
     observations.geometryReuseCount = acquisitions - observations.geometryCreateCount
     observations.materialReuseCount = acquisitions - observations.materialCreateCount
     observations.geometryEvictCount = evictUnusedResources(geometries, liveGeometryKeys)
-    observations.materialEvictCount = evictUnusedResources(materials, liveMaterialKeys)
+    observations.materialEvictCount = evictUnusedResources(materials, liveMaterialKeys, retireMaterial)
     recordLiveCacheCounts(observations, liveCaches)
     effectLayer.sync(frame.effects, observations)
     return observations
@@ -436,6 +445,7 @@ export function createThreeSceneRenderer(canvas, options = {}) {
       submitImportedRoots(roots)
       const observations = submitFrame(frame)
       await compileDraw(renderer, scene, camera)
+      disposeRetiredMaterials()
       const textures = new Set()
       scene.traverse(object => {
         for (const material of [object.material ?? []].flat()) {
@@ -449,11 +459,12 @@ export function createThreeSceneRenderer(canvas, options = {}) {
     render(frame) {
       const observations = submitFrame(frame)
       draw(renderer, scene, camera)
+      disposeRetiredMaterials()
       return observations
     },
 
-
     dispose() {
+      disposeRetiredMaterials()
       for (const geometry of geometries.values()) geometry.dispose()
       for (const material of materials.values()) material.dispose()
       for (const state of instanceBatches.values()) state.mesh.dispose()

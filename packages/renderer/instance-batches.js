@@ -3,6 +3,17 @@ import * as THREE from "three"
 const WHITE = new THREE.Color(0xffffff)
 
 /**
+ * Uploads only the live instances, not the spare capacity a batch keeps after it shrinks. Every
+ * upload rewrites all live instances, so it replaces a range that was never drawn.
+ */
+function uploadInstances(attribute, count) {
+  if (count === 0) return
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(0, count * attribute.itemSize)
+  attribute.needsUpdate = true
+}
+
+/**
  * Creates or updates the InstancedMesh backing one instance batch.
  *
  * `state` is the previous result for the same batch id (or undefined). The mesh is rebuilt only
@@ -39,8 +50,8 @@ export function syncInstanceBatch(state, batch, geometry, material, writeMatrix,
       mesh.setColorAt(index, scratch.color.set(instance.color ?? batch.color))
     }
     mesh.count = count
-    mesh.instanceMatrix.needsUpdate = true
-    mesh.instanceColor.needsUpdate = true
+    uploadInstances(mesh.instanceMatrix, count)
+    uploadInstances(mesh.instanceColor, count)
     // Frustum culling uses the bounds of all live instances, not the base geometry.
     if (count > 0) mesh.computeBoundingSphere()
   }

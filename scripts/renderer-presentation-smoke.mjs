@@ -65,7 +65,13 @@ await page.addScriptTag({ content: bundle });
 // Count WebGL buffer uploads independently of the renderer's own observations.
 await page.evaluate(() => {
   window.__glBufferUploads = 0;
+  window.__glProgramLinks = 0;
   const prototype = WebGL2RenderingContext.prototype;
+  const linkProgram = prototype.linkProgram;
+  prototype.linkProgram = function (program) {
+    window.__glProgramLinks += 1;
+    return linkProgram.call(this, program);
+  };
   for (const name of ["bufferData", "bufferSubData"]) {
     const original = prototype[name];
     prototype[name] = function (...args) {
@@ -100,11 +106,13 @@ async function draw(options, frames) {
             }
           : frame;
         const uploadsBefore = window.__glBufferUploads;
+        const linksBefore = window.__glProgramLinks;
         const observations = frame.cameraOnly ? renderer.renderCamera(frame.camera) : renderer.render(prepared);
         const glBufferUploads = window.__glBufferUploads - uploadsBefore;
+        const glProgramLinks = window.__glProgramLinks - linksBefore;
         const pixels = new Uint8Array(size * size * 4);
         gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-        return { pixels: Array.from(pixels), observations, glBufferUploads };
+        return { pixels: Array.from(pixels), observations, glBufferUploads, glProgramLinks };
       });
       renderer.dispose();
       gl.getExtension("WEBGL_lose_context")?.loseContext();
@@ -791,6 +799,19 @@ try {
     "a Greyhaven-style four-pass draw recomputes only new or changed node world matrices");
   evidence.worldMatrixUpdates = worldMatrixUpdates;
   checks.push("Greyhaven-style four-pass draws update node world matrices only when their transforms change");
+
+  // A node that fades replaces its material every frame. The new material takes over the old one's
+  // shader program; deleting that program first would compile it again on every frame of the fade.
+  const fade = await draw({}, [1, 0.8, 0.6, 0.4, 0.2].map((opacity) => ({
+    camera: camera([0, 0, 5], [0, 0, 0]),
+    nodes: [{
+      id: "fading", geometry: { kind: "box", size: [1, 1, 1] }, color: "#ffffff", opacity,
+      transform: { translation: [0, 0, 0] },
+    }],
+  })));
+  assert.deepEqual(fade.slice(2).map((frame) => frame.glProgramLinks), [0, 0, 0], "a fading node compiles no program per frame");
+  assert.deepEqual(fade.map((frame) => frame.observations.liveMaterialCount), [1, 1, 1, 1, 1]);
+  checks.push("a fading node reuses its shader program across material replacements");
 
   assert.deepEqual(errors, [], "page must not report errors or warnings");
 } finally {

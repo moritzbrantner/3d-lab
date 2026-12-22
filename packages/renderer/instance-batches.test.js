@@ -114,6 +114,15 @@ describe("instance batch sync", () => {
     expect(next.uploaded).toBe(true)
   })
 
+  test("uploads only live instances after a batch shrinks, not its spare capacity", () => {
+    const first = syncInstanceBatch(undefined, batch(100), geometry, material, writeTranslation, scratch())
+    // Neither upload is drawn in between, so the second must also cover the first one's instances.
+    syncInstanceBatch(first.state, batch(2), geometry, material, writeTranslation, scratch())
+    const {state: {mesh}} = syncInstanceBatch(first.state, batch(3), geometry, material, writeTranslation, scratch())
+    expect(mesh.instanceMatrix.updateRanges).toEqual([{start: 0, count: 3 * 16}])
+    expect(mesh.instanceColor.updateRanges).toEqual([{start: 0, count: 3 * 3}])
+  })
+
   test("grows capacity by replacing the mesh and reports the replaced mesh for disposal", () => {
     const first = syncInstanceBatch(undefined, batch(2), geometry, material, writeTranslation, scratch())
     const grown = syncInstanceBatch(first.state, batch(3), geometry, material, writeTranslation, scratch())
