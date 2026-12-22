@@ -15,11 +15,14 @@ export function acquireResource(
   return resource
 }
 
-export function evictUnusedResources(cache, liveKeys) {
+const disposeResource = (resource) => resource.dispose()
+
+/** `release(resource)` disposes each evicted resource, now (the default) or later. */
+export function evictUnusedResources(cache, liveKeys, release = disposeResource) {
   let evictedCount = 0
   for (const [key, resource] of cache) {
     if (liveKeys.has(key)) continue
-    resource.dispose()
+    release(resource)
     cache.delete(key)
     evictedCount += 1
   }
