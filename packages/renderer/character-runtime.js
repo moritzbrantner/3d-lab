@@ -85,8 +85,16 @@ export async function loadCharacterRuntime(bytes, fail, decoded) {
       if (modelMatrix) { root.matrix.fromArray(modelMatrix); root.matrixAutoUpdate = false }
       root.add(scene)
       const sourceNodes = new Map()
+      // `cloneSkeleton` gives every skinned mesh its own skeleton. Meshes that share one glTF skin
+      // keep sharing one here, so its bone texture is computed and uploaded once per frame.
+      const skeletons = new Map()
       const pair = (original, copy) => {
         if (mapping.has(original)) sourceNodes.set(mapping.get(original), copy)
+        if (original.isSkinnedMesh) {
+          const shared = skeletons.get(original.skeleton)
+          if (shared) copy.skeleton = shared
+          else skeletons.set(original.skeleton, copy.skeleton)
+        }
         original.children.forEach((child, i) => pair(child, copy.children[i]))
       }
       pair(gltf.scene, scene)
