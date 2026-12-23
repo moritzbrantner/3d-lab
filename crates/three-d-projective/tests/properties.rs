@@ -124,8 +124,13 @@ proptest! {
             }
         }
 
-        let hit = PickRay::from_viewport(view, VIEWPORT, pixel)
-            .expect("inside the viewport")
+        let ray = PickRay::from_viewport(view, VIEWPORT, pixel).expect("inside the viewport");
+        let (start, direction) = (ray.origin(), ray.direction());
+        let end = std::array::from_fn(|axis| start[axis] + direction[axis] * ray.max_distance());
+        prop_assert!(on_screen(view, start)[2].abs() < 1e-6);
+        prop_assert!((on_screen(view, end)[2] - 1.0).abs() < 1e-6);
+
+        let hit = ray
             .intersect_mesh(&mesh, model, cull)
             .expect("affine model");
         prop_assert_eq!(hit.map(|hit| hit.triangle_index), drawn.map(|(index, _)| index));

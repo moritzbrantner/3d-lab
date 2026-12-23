@@ -30,13 +30,14 @@ fn vector(range: f32) -> impl Strategy<Value = Vec3> {
     [-range..range, -range..range, -range..range].prop_map(|[x, y, z]| Vec3::new(x, y, z))
 }
 
-/// Any rotation, not always of unit length.
+/// Any rotation or a small one, not always of unit length.
 fn rotation() -> impl Strategy<Value = Quat> {
-    [-1.0_f32..1.0, -1.0_f32..1.0, -1.0_f32..1.0, -1.0_f32..1.0]
+    let any = [-1.0_f32..1.0, -1.0_f32..1.0, -1.0_f32..1.0, -1.0_f32..1.0]
         .prop_filter("long enough", |q| {
             q.iter().map(|c| c * c).sum::<f32>() > 0.05
-        })
-        .prop_map(|[x, y, z, w]| Quat::new(x, y, z, w))
+        });
+    let small = [-0.2_f32..0.2, -0.2_f32..0.2, -0.2_f32..0.2, 0.9_f32..1.1];
+    prop_oneof![any, small].prop_map(|[x, y, z, w]| Quat::new(x, y, z, w))
 }
 
 fn mode() -> impl Strategy<Value = Interpolation> {
@@ -225,7 +226,7 @@ proptest! {
         // Half a turn apart, both ways round are equally short.
         prop_assume!((0..4).map(|i| from[i] * to[i]).sum::<f64>().abs() > 1e-4);
         let sampled = unit(track.sample(time));
-        prop_assert!(angle(sampled, part_way(from, to, share)) < 2e-3);
+        prop_assert!(angle(sampled, part_way(from, to, share)) < 5e-5);
     }
 
     #[test]
@@ -337,6 +338,22 @@ proptest! {
         // How close a circle with radius b around the end of the first bone gets to the target.
         let nearest = (away - (a + b)).max((a - b).abs() - away).max(0.0);
         prop_assert!((distance(foot, wide(target)) - nearest).abs() < 5e-3);
+        if let Some(pole) = pole {
+            // Seen along the line from the hip to the target, the knee points to the pole.
+            let line: P = std::array::from_fn(|i| (wide(target)[i] - wide(hip)[i]) / away);
+            let sideways = |p: P| -> P {
+                let along: f64 = (0..3).map(|i| p[i] * line[i]).sum();
+                std::array::from_fn(|i| p[i] - line[i] * along)
+            };
+            let knee = sideways(knee);
+            let pole = sideways(std::array::from_fn(|i| wide(pole)[i] - wide(hip)[i]));
+            let lengths = distance(knee, [0.0; 3]) * distance(pole, [0.0; 3]);
+            let dot: f64 = (0..3).map(|i| knee[i] * pole[i]).sum();
+            // A stretched leg or a pole on the line has no side.
+            if lengths > 0.05 {
+                prop_assert!(dot / lengths > 0.99);
+            }
+        }
         let status = workspace.outcomes()[0].status;
         if nearest > 1e-3 {
             prop_assert_eq!(status, IkStatus::Clamped);
