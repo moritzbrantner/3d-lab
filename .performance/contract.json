@@ -1,0 +1,106 @@
+{
+  "schemaVersion": 2,
+  "suite": "3d-lab/counted-work-v1",
+  "description": "Exact work counts of the mesh editor and of level-of-detail selection. scripts/performance.ts counts them, checks that both ways to edit give the same mesh, and compares every count with .performance/results.json.",
+  "operations": [
+    {
+      "id": "mesh-edits",
+      "description": "Forty seeded edits (split an edge, inset a face, extrude a face) of a flat grid, on plain arrays and on shared chunks of 128 triangles, each sent to the renderer.",
+      "publicContract": "performPersistentMeshTopologyOperation, createTopologyGeometryAdapter",
+      "dimensions": {
+        "triangles": { "description": "triangles in the grid before the first edit" }
+      },
+      "scalePoints": [
+        { "triangles": 288 },
+        { "triangles": 1152 },
+        { "triangles": 4608 },
+        { "triangles": 18432 }
+      ],
+      "metrics": [
+        {
+          "name": "triangles-changed",
+          "unit": "triangles",
+          "signal": "operation-count",
+          "role": "useful",
+          "budget": { "max": 80 },
+          "growth": [{ "dimension": "triangles", "bound": "constant" }],
+          "notes": "The answer. An edit changes one triangle, or two when it splits an inner edge."
+        },
+        {
+          "name": "array-values-copied",
+          "unit": "values",
+          "signal": "operation-count",
+          "role": "comparison",
+          "notes": "Plain arrays copy the whole mesh for every edit. This is what the chunks avoid."
+        },
+        {
+          "name": "chunk-values-copied",
+          "unit": "values",
+          "signal": "operation-count",
+          "budget": { "max": 23040 },
+          "growth": [{ "dimension": "triangles", "bound": "constant" }],
+          "notes": "At most one and a half chunks of 384 values for each of the forty edits, at every mesh size."
+        },
+        {
+          "name": "rebuilt-values-uploaded",
+          "unit": "values",
+          "signal": "operation-count",
+          "role": "comparison",
+          "notes": "Six numbers per vertex and three per triangle, sent again after every edit."
+        },
+        {
+          "name": "changed-values-uploaded",
+          "unit": "values",
+          "signal": "operation-count",
+          "budget": { "max": 120000 },
+          "notes": "Only changed ranges are sent. The peak at 4,608 triangles comes from buffers that grew during the edits."
+        }
+      ]
+    },
+    {
+      "id": "level-of-detail-crowd",
+      "description": "Two hundred spheres move towards and away from the camera for 120 frames, 540 pixels high, at most 2 pixels of error. The Rust tables in fixtures/lod choose every level.",
+      "publicContract": "ScreenSpaceLodPolicy::select_level",
+      "dimensions": {
+        "distance": { "description": "farthest distance a sphere reaches" }
+      },
+      "scalePoints": [{ "distance": 5 }, { "distance": 10 }, { "distance": 20 }, { "distance": 40 }],
+      "metrics": [
+        {
+          "name": "spheres-drawn",
+          "unit": "spheres",
+          "signal": "operation-count",
+          "role": "useful",
+          "budget": { "max": 24000 }
+        },
+        {
+          "name": "full-triangles",
+          "unit": "triangles",
+          "signal": "operation-count",
+          "role": "comparison",
+          "notes": "Every sphere at full detail in every frame."
+        },
+        {
+          "name": "chosen-triangles",
+          "unit": "triangles",
+          "signal": "operation-count",
+          "budget": { "max": 52992000 },
+          "notes": "Never more than full detail."
+        },
+        {
+          "name": "level-switches",
+          "unit": "switches",
+          "signal": "operation-count",
+          "notes": "With a margin of 25 percent before a sphere becomes finer again."
+        },
+        {
+          "name": "switches-without-margin",
+          "unit": "switches",
+          "signal": "operation-count",
+          "role": "comparison",
+          "notes": "The same movement without the margin."
+        }
+      ]
+    }
+  ]
+}
