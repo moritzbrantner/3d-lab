@@ -53,7 +53,7 @@ export const costViews: CostView[] = [
     id: "uploads",
     label: "Sending it to the GPU",
     description:
-      "The same forty edits have to reach the graphics card. Building new buffers sends every vertex and index again. The renderer sends only the changed ranges, and a whole buffer when it has to grow, as in the middle two meshes.",
+      "The same forty edits have to reach the graphics card. Building new buffers sends every vertex and index again. The renderer sends only the changed ranges, and a whole buffer when it has to grow, as in all but the largest mesh.",
     unit: "Numbers sent",
     columns: [
       { counter: "triangles-changed", label: "Triangles changed" },
