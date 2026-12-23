@@ -145,7 +145,7 @@ bun ../scripts/performance.ts check
 
 `bun run dev` starts the local teaching site. `bun run check` covers formatting, lint, types, unit tests and the static export; `bun run test:browser` uses every page on a desktop and a phone screen. `bun run test:journeys` walks generated visitor journeys with back, forward, reload and entered addresses; the state machine is in `web/test/journeys/model.ts`.
 
-`scripts/performance.ts` counts the work of mesh edits, GPU uploads and level of detail and compares it exactly with `.performance/results.json`, which the Costs page shows. After an intended change run it with `update` and explain the new counts in the pull request.
+`scripts/performance.ts` counts the work of mesh edits, GPU uploads and level of detail and compares it exactly with `.performance/results.json`, which the Benchmarks page shows. After an intended change run it with `update` and explain the new counts in the pull request.
 
 `crates/*/tests/properties.rs` and `web/lib/topology-properties.test.ts` check random inputs with fixed seeds against separately written slower code.
 
