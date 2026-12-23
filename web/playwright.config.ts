@@ -9,10 +9,12 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   workers: 2,
   timeout: 60_000,
-  use: { baseURL: url },
+  use: { baseURL: url, trace: "retain-on-failure", screenshot: "only-on-failure" },
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "phone", use: { ...devices["Pixel 7"] } },
+    { name: "desktop", testMatch: "site.spec.ts", use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", testMatch: "site.spec.ts", use: { ...devices["Pixel 7"] } },
+    { name: "journeys", testMatch: "journeys.spec.ts", use: { ...devices["Desktop Chrome"] } },
+    { name: "journeys-phone", testMatch: "journeys.spec.ts", use: { ...devices["Pixel 7"] } },
   ],
   webServer: {
     command: "bun run preview",

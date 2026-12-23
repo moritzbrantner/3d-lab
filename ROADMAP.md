@@ -109,4 +109,5 @@
 - [x] Add the seeded cosmetic burst evaluator (`./flipbook` `compileBurst`/`sampleBurstParticle`, `frame.effects.bursts`) for Zoo's keeper dust/leaf/splash particles (#85).
 - [ ] Prove the cosmetic flipbook capability with a real Raid Defense impact plus a second consumer (Zoo uses seeded bursts) (#85).
 - [x] Reduce renderer-side full topology materialization and whole `BufferGeometry` replacement where browser evidence shows it is material.
+- [x] Compare exact work counts of mesh edits, uploads and level of detail with committed results in CI and show them on the Costs page.
 - [ ] After at least four independent same-surface calibration runs, review robust MAD-derived wall-time/RSS margins and move the accepted policy into an evaluator-owned confirmation gate.

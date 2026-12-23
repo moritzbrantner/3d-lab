@@ -9,6 +9,7 @@ license = "MIT"
 three-d-core = { path = "../three-d-core" }
 
 [dev-dependencies]
+proptest = { version = "=1.11.0", default-features = false, features = ["std"] }
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
 

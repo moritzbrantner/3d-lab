@@ -115,6 +115,45 @@ jobs:
           bunx playwright install --with-deps chromium
           bun run test:browser
 
+  # Runs next to "web" so that a pull request does not wait for both in a row.
+  journeys:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+      - uses: ./.github/actions/setup-character-wasm
+      - run: bun install
+        working-directory: .
+      - run: bun install
+      - run: bun run build
+      - run: bunx playwright install --with-deps chromium
+      - run: bun run test:journeys
+
+  counted-work:
+    runs-on: ubuntu-latest
+    env:
+      PERFORMANCE_EVIDENCE_REV: d1ac2e4ee95196787e36982705a6a5b1a2099ffc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: latest
+      - run: bun install
+        working-directory: web
+      - name: Compare counted work with the committed results
+        run: bun scripts/performance.ts check
+      - name: Write and validate performance evidence
+        run: |
+          bun scripts/performance.ts evidence "$RUNNER_TEMP/evidence"
+          pipx run check-jsonschema==0.40.0 \
+            --schemafile "https://raw.githubusercontent.com/moritzbrantner/performance-evidence/$PERFORMANCE_EVIDENCE_REV/schema/performance-evidence.schema.json" \
+            "$RUNNER_TEMP"/evidence/*.json
+
   browser-acceptance:
     needs: validation-scope
     if: github.event_name == 'pull_request' && needs.validation-scope.outputs.browser-acceptance == 'true'
@@ -214,7 +253,7 @@ jobs:
   merge-ready:
     name: merge-ready
     if: ${{ always() }}
-    needs: ["rust", "catalog-avocado", "web", "browser-acceptance", "validate-editor-runtime-evidence", "validate-renderer-runtime-evidence", "validate-runtime-evidence", "validate-topology-renderer-runtime-evidence", "validate-topology-runtime-evidence", "validate-renderer-variance-calibration", "validation-scope"]
+    needs: ["rust", "catalog-avocado", "web", "journeys", "counted-work", "browser-acceptance", "validate-editor-runtime-evidence", "validate-renderer-runtime-evidence", "validate-runtime-evidence", "validate-topology-renderer-runtime-evidence", "validate-topology-runtime-evidence", "validate-renderer-variance-calibration", "validation-scope"]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -222,5 +261,5 @@ jobs:
       - uses: moritzbrantner/reusable-workflows/.github/actions/merge-ready@b0f25f241d76af2584dfc9e375084ff5c5cb97da
         with:
           needs: ${{ toJSON(needs) }}
-          required: '["rust", "catalog-avocado", "web", "browser-acceptance", "validate-editor-runtime-evidence", "validate-renderer-runtime-evidence", "validate-runtime-evidence", "validate-topology-renderer-runtime-evidence", "validate-topology-runtime-evidence", "validate-renderer-variance-calibration", "validation-scope"]'
+          required: '["rust", "catalog-avocado", "web", "journeys", "counted-work", "browser-acceptance", "validate-editor-runtime-evidence", "validate-renderer-runtime-evidence", "validate-runtime-evidence", "validate-topology-renderer-runtime-evidence", "validate-topology-runtime-evidence", "validate-renderer-variance-calibration", "validation-scope"]'
           allow-skipped: ${{ needs.validation-scope.outputs.allow-skipped || '[]' }}

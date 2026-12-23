@@ -1,0 +1,108 @@
+[
+  {
+    "id": "mesh-edits",
+    "samples": [
+      {
+        "dimensions": {
+          "triangles": 288
+        },
+        "metrics": {
+          "triangles-changed": 49,
+          "array-values-copied": 55621,
+          "chunk-values-copied": 12045,
+          "rebuilt-values-uploaded": 101112,
+          "changed-values-uploaded": 39576
+        }
+      },
+      {
+        "dimensions": {
+          "triangles": 1152
+        },
+        "metrics": {
+          "triangles-changed": 49,
+          "array-values-copied": 177541,
+          "chunk-values-copied": 15747,
+          "rebuilt-values-uploaded": 314232,
+          "changed-values-uploaded": 66942
+        }
+      },
+      {
+        "dimensions": {
+          "triangles": 4608
+        },
+        "metrics": {
+          "triangles-changed": 49,
+          "array-values-copied": 663301,
+          "chunk-values-copied": 17937,
+          "rebuilt-values-uploaded": 1155192,
+          "changed-values-uploaded": 96594
+        }
+      },
+      {
+        "dimensions": {
+          "triangles": 18432
+        },
+        "metrics": {
+          "triangles-changed": 49,
+          "array-values-copied": 2602501,
+          "chunk-values-copied": 18669,
+          "rebuilt-values-uploaded": 4495992,
+          "changed-values-uploaded": 53139
+        }
+      }
+    ]
+  },
+  {
+    "id": "level-of-detail-crowd",
+    "samples": [
+      {
+        "dimensions": {
+          "distance": 5
+        },
+        "metrics": {
+          "spheres-drawn": 24000,
+          "full-triangles": 52992000,
+          "chosen-triangles": 52992000,
+          "level-switches": 0,
+          "switches-without-margin": 0
+        }
+      },
+      {
+        "dimensions": {
+          "distance": 10
+        },
+        "metrics": {
+          "spheres-drawn": 24000,
+          "full-triangles": 52992000,
+          "chosen-triangles": 36527058,
+          "level-switches": 553,
+          "switches-without-margin": 1442
+        }
+      },
+      {
+        "dimensions": {
+          "distance": 20
+        },
+        "metrics": {
+          "spheres-drawn": 24000,
+          "full-triangles": 52992000,
+          "chosen-triangles": 20746242,
+          "level-switches": 499,
+          "switches-without-margin": 632
+        }
+      },
+      {
+        "dimensions": {
+          "distance": 40
+        },
+        "metrics": {
+          "spheres-drawn": 24000,
+          "full-triangles": 52992000,
+          "chosen-triangles": 11690846,
+          "level-switches": 338,
+          "switches-without-margin": 450
+        }
+      }
+    ]
+  }
+]
