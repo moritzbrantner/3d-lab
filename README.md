@@ -137,12 +137,11 @@ loaded a production-approved asset or verified native/browser parity.
 bun install
 cd web
 bun install
-bun run typecheck
-bun test
-bun run build
+bun run check
+bun run test:browser
 ```
 
-Then run `bun run dev` for the local teaching site.
+`bun run dev` starts the local teaching site. `bun run check` covers formatting, lint, types, unit tests and the static export; `bun run test:browser` uses every page on a desktop and a phone screen.
 
 The playback timing lab reads committed Rust evidence. Regenerate it after changing `three-d-playback`, and optionally run its Chromium smoke against a served build:
 
