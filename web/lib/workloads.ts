@@ -11,10 +11,7 @@ import {
   replayDecisions,
   screenSpaceLodEvidence as lod,
 } from "./screen-space-lod";
-import {
-  performMeshTopologyOperation,
-  type MeshTopologyOperation,
-} from "./scene-editor-topology";
+import { performMeshTopologyOperation, type MeshTopologyOperation } from "./scene-editor-topology";
 import {
   createPersistentMeshTopology,
   materializePersistentMeshTopology,
@@ -105,7 +102,9 @@ function editMesh(size: number, timed = untimed): Counts {
     // Three numbers for the position and three for the normal of every vertex.
     counts["rebuilt-values-uploaded"] += mesh.vertices.length * 6 + mesh.indices.length;
     counts["changed-values-uploaded"] +=
-      uploaded.positionValuesUploaded + uploaded.normalValuesUploaded + uploaded.indexValuesUploaded;
+      uploaded.positionValuesUploaded +
+      uploaded.normalValuesUploaded +
+      uploaded.indexValuesUploaded;
   }
   adapter.dispose();
   material.dispose();
