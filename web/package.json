@@ -10,8 +10,9 @@
     "lint": "oxlint app components lib test",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "test": "bun test components lib",
-    "test:browser": "playwright test",
+    "test": "bun test components lib test/unit",
+    "test:browser": "playwright test --project=desktop --project=phone",
+    "test:journeys": "playwright test --project=journeys --project=journeys-phone",
     "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build",
     "predev": "bun ../scripts/sync-web-animation-fixtures.mjs && (cd .. && bun run build:imported-character-wasm)",
     "prebuild": "bun ../scripts/sync-web-animation-fixtures.mjs && (cd .. && bun run build:imported-character-wasm)"

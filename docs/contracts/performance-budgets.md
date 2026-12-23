@@ -20,6 +20,8 @@ An edge split rejects non-manifold edges with more than two adjacent triangles. 
 
 The current flat indexed-mesh representation still requires one output index-array copy when topology changes. That O(mesh-size) representation cost is deliberately measured rather than disguised as operation-local work. If runtime evidence shows it dominates, the corrective architecture is a chunked/persistent topology representation or equivalent localized storage, not a larger budget.
 
+`scripts/performance.ts check` compares the counts of the workloads in `web/lib/workloads.ts` exactly with `.performance/results.json` and with the limits in `.performance/contract.json`. A changed count is updated on purpose and explained in the pull request.
+
 ## 2. Pull-request runtime evidence — advisory until calibrated
 
 `profiles/runtime-profiler/editor-topology.json` exercises a deterministic 9,409-vertex / 18,432-triangle mesh through:

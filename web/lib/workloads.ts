@@ -119,7 +119,7 @@ const objects = 200;
 const frames = 120;
 
 /** Two hundred spheres move towards and away from the camera. Rust decided every switch. */
-function drawCrowd(farthest: number): Counts {
+function drawCrowd(farthest: number, timed = untimed): Counts {
   const integer = seededIntegers(11);
   const viewport = findViewport(lod, 540);
   const steady = findPolicy(viewport, 2, 25);
@@ -144,7 +144,7 @@ function drawCrowd(farthest: number): Counts {
       [steady, "level-switches"],
       [eager, "switches-without-margin"],
     ] as const) {
-      const decisions = replayDecisions(lod, policy, 0, path);
+      const decisions = timed(switches, () => replayDecisions(lod, policy, 0, path));
       for (const [frame, { level }] of decisions.entries()) {
         if (frame > 0 && level !== decisions[frame - 1]!.level) counts[switches] += 1;
         if (policy === eager) continue;

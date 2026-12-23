@@ -1,7 +1,7 @@
 "use client";
 
 import { PrecisionRange } from "./PrecisionRange";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import * as THREE from "three";
 import { viewportGrid } from "@/lib/three-resources";
@@ -23,6 +23,7 @@ import {
   type IndexedMesh,
 } from "@/lib/mesh";
 import { lessons, type LessonId } from "@/lib/lessons";
+import { useQuery } from "@/lib/query";
 import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { cn } from "@moritzbrantner/ui/lib/cn";
 import { Surface, SurfaceContent, useShowcaseTheme } from "@moritzbrantner/ui/shell";
@@ -359,7 +360,27 @@ function buildLessonScene(
   return { root, animated, transformTarget, setCullMode, updateSubdivisions, advanced };
 }
 
+/** The address names the lesson, so it can be linked and Back returns to it. */
 export function ThreeLab() {
+  return (
+    <Suspense fallback={<LessonLab lessonId="coordinates" choose={() => {}} />}>
+      <LinkedLab />
+    </Suspense>
+  );
+}
+
+function LinkedLab() {
+  const [query, setQuery] = useQuery();
+  const { id } = lessons.find((entry) => entry.id === query.get("lesson")) ?? lessons[0];
+  return (
+    <LessonLab
+      lessonId={id}
+      choose={(next) => setQuery({ lesson: next === lessons[0].id ? undefined : next }, "push")}
+    />
+  );
+}
+
+function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: LessonId): void }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<SceneRuntime | null>(null);
   const animationEnabledRef = useRef(true);
@@ -369,7 +390,6 @@ export function ThreeLab() {
   const subdivisionsRef = useRef(DEFAULT_SUBDIVISIONS);
   const advancedStateRef = useRef<AdvancedLessonState>(DEFAULT_ADVANCED_STATE);
 
-  const [lessonId, setLessonId] = useState<LessonId>("coordinates");
   const [animationEnabled, setAnimationEnabled] = useState(true);
   const [transform, setTransform] = useState<TransformState>(DEFAULT_TRANSFORM);
   const [projection, setProjection] = useState<ProjectionMode>("perspective");
@@ -593,7 +613,7 @@ export function ThreeLab() {
           <Pick
             label="Lesson"
             value={lessonId}
-            onChange={(event) => setLessonId(event.target.value as LessonId)}
+            onChange={(event) => choose(event.target.value as LessonId)}
           >
             {lessons.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -613,7 +633,7 @@ export function ThreeLab() {
               variant={entry.id === lessonId ? "secondary" : "ghost"}
               className="h-auto justify-start py-2 text-left whitespace-normal"
               aria-pressed={entry.id === lessonId}
-              onClick={() => setLessonId(entry.id)}
+              onClick={() => choose(entry.id)}
             >
               {entry.title}
             </Button>

@@ -15,6 +15,7 @@ const pages = [
   { label: "Skeletons", path: "/skeletal-animation/" },
   { label: "Timing", path: "/animation-timing/" },
   { label: "Renderers", path: "/renderer-comparison/" },
+  { label: "Costs", path: "/costs/" },
 ];
 
 export function SiteFrame({ children }: { children: ReactNode }) {
