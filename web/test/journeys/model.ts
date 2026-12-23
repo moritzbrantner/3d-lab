@@ -10,7 +10,7 @@ type Shown = {
   /** Title of the lesson the page shows. */
   lesson?: string;
   /** Pressed workload and the start of the last table row. */
-  costs?: [pressed: string, ...last: string[]];
+  benchmark?: [pressed: string, ...last: string[]];
   /** The experiment of the page can be changed, and with "undo" also changed back. */
   try?: "once" | "undo";
 };
@@ -19,9 +19,9 @@ const lesson = (lesson: string): Shown => ({
   heading: "What a 3D renderer works with",
   lesson,
 });
-const costs = (...costs: [string, ...string[]]): Shown => ({
+const benchmarks = (...benchmark: [string, ...string[]]): Shown => ({
   heading: "What an edit or a frame costs",
-  costs,
+  benchmark,
   try: "once",
 });
 
@@ -47,9 +47,15 @@ export const addresses: Record<string, Shown> = {
   "/renderer-comparison/": { heading: "The same draw at three levels" },
   "/renderer-performance/": { heading: "How much work the renderer repeats", try: "once" },
   "/topology-performance/": { heading: "What a mesh edit costs to draw", try: "once" },
-  "/costs/": costs("Editing a mesh", "18,432", "49", "2,602,501", "18,669"),
-  "/costs/?workload=uploads": costs("Sending it to the GPU", "18,432", "49", "4,495,992", "53,139"),
-  "/costs/?workload=crowd": costs(
+  "/benchmarks/": benchmarks("Editing a mesh", "18,432", "49", "2,602,501", "18,669"),
+  "/benchmarks/?workload=uploads": benchmarks(
+    "Sending it to the GPU",
+    "18,432",
+    "49",
+    "4,495,992",
+    "53,139",
+  ),
+  "/benchmarks/?workload=crowd": benchmarks(
     "Level of detail",
     "40",
     "52,992,000",
@@ -114,9 +120,9 @@ export const events: Event[] = [
     link: "topology edits",
     to: "/topology-performance/",
   },
-  { type: "WORKLOAD", button: "Editing a mesh", to: "/costs/" },
-  { type: "WORKLOAD", button: "Sending it to the GPU", to: "/costs/?workload=uploads" },
-  { type: "WORKLOAD", button: "Level of detail", to: "/costs/?workload=crowd" },
+  { type: "WORKLOAD", button: "Editing a mesh", to: "/benchmarks/" },
+  { type: "WORKLOAD", button: "Sending it to the GPU", to: "/benchmarks/?workload=uploads" },
+  { type: "WORKLOAD", button: "Level of detail", to: "/benchmarks/?workload=crowd" },
   { type: "OPEN", link: "Lessons", to: "/" },
   { type: "OPEN", link: "Editor", to: "/editor/" },
   { type: "OPEN", link: "Materials", to: "/materials-textures/" },
@@ -126,9 +132,9 @@ export const events: Event[] = [
   { type: "OPEN", link: "Skeletons", to: "/skeletal-animation/" },
   { type: "OPEN", link: "Timing", to: "/animation-timing/" },
   { type: "OPEN", link: "Renderers", to: "/renderer-comparison/" },
-  { type: "OPEN", link: "Costs", to: "/costs/" },
+  { type: "OPEN", link: "Benchmarks", to: "/benchmarks/" },
   { type: "ENTER", to: "/?lesson=normals" },
-  { type: "ENTER", to: "/costs/?workload=crowd" },
+  { type: "ENTER", to: "/benchmarks/?workload=crowd" },
   { type: "BACK" },
   { type: "FORWARD" },
   { type: "RELOAD" },
@@ -180,7 +186,7 @@ export const machine = site.createMachine({
     },
     WORKLOAD: {
       guard: ({ context, event }) =>
-        !!shown(context).costs && event.to !== address(context) && roomFor(context, event.to),
+        !!shown(context).benchmark && event.to !== address(context) && roomFor(context, event.to),
       actions: follow,
     },
     TRY: {

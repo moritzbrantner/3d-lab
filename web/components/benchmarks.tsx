@@ -1,50 +1,50 @@
 "use client";
 
+import { ChartLines } from "@moritzbrantner/charts/plain";
+import { Table, type TableColumnDef } from "@moritzbrantner/tables/table";
 import { Button } from "@moritzbrantner/ui/components/stable/button";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@moritzbrantner/ui/components/stable/table";
 import { Surface, SurfaceContent } from "@moritzbrantner/ui/shell";
 import { Suspense, useState } from "react";
-import { browserName, costViews, runHere, type CostView, type Live } from "@/lib/costs";
+import {
+  benchmarks,
+  browserName,
+  runHere,
+  type Benchmark,
+  type Live,
+  type Row,
+} from "@/lib/benchmarks";
 import { useQuery } from "@/lib/query";
-import { ScalingChart } from "./scaling-chart";
 import { Choice } from "./lab";
 
 const source = "https://github.com/moritzbrantner/3d-lab/blob/main";
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
-export function Costs() {
+export function Benchmarks() {
   return (
     <Suspense fallback={<View show={() => {}} />}>
-      <LinkedCosts />
+      <LinkedBenchmarks />
     </Suspense>
   );
 }
 
-function LinkedCosts() {
+function LinkedBenchmarks() {
   const [query, setQuery] = useQuery();
   return <View id={query.get("workload")} show={(workload) => setQuery({ workload }, "push")} />;
 }
 
 function View({ id, show }: { id?: string | null; show(id: string | undefined): void }) {
-  const view = costViews.find((entry) => entry.id === id) ?? costViews[0];
+  const view = benchmarks.find((entry) => entry.id === id) ?? benchmarks[0];
   return (
     <div className="grid grid-cols-1 gap-5">
       <Choice
         label="Workload"
         hideLabel
         value={view.id}
-        options={costViews.map(({ id, label }) => ({ value: id, label }))}
-        onChange={(next) => show(next === costViews[0].id ? undefined : next)}
+        options={benchmarks.map(({ id, label }) => ({ value: id, label }))}
+        onChange={(next) => show(next === benchmarks[0].id ? undefined : next)}
       />
       <p className="max-w-3xl px-1 leading-7 text-muted-foreground">{view.description}</p>
-      <CostRun key={view.id} view={view} />
+      <BenchmarkRun key={view.id} view={view} />
       <p className="flex flex-wrap gap-x-5 gap-y-2 px-1 text-sm">
         <a
           className="text-primary underline underline-offset-4"
@@ -64,7 +64,7 @@ function View({ id, show }: { id?: string | null; show(id: string | undefined): 
 }
 
 /** The button, the chart and the table, which shows the times of a run. */
-function CostRun({ view }: { view: CostView }) {
+function BenchmarkRun({ view }: { view: Benchmark }) {
   const [live, setLive] = useState<Live[]>([]);
   const [running, setRunning] = useState(false);
   const run = async () => {
@@ -74,6 +74,26 @@ function CostRun({ view }: { view: CostView }) {
     setRunning(false);
   };
   const done = live.length === view.rows.length;
+  const columns: TableColumnDef<Row>[] = [
+    { id: "size", header: view.size, accessor: (row) => number.format(row.size) },
+    ...view.columns.map(({ counter, label }): TableColumnDef<Row> => ({
+      id: counter,
+      header: label,
+      accessor: (row) => row.counts[counter],
+      align: "end",
+      cell: ({ value, rowIndex }) => {
+        const milliseconds = live[rowIndex]?.milliseconds[counter];
+        return (
+          <>
+            {number.format(Number(value))}
+            {milliseconds === undefined ? null : (
+              <div className="text-xs text-muted-foreground">{number.format(milliseconds)} ms</div>
+            )}
+          </>
+        );
+      },
+    })),
+  ];
   return (
     <>
       <div className="flex flex-wrap items-center gap-4">
@@ -92,51 +112,29 @@ function CostRun({ view }: { view: CostView }) {
       </div>
       <Surface aria-label="Chart">
         <SurfaceContent>
-          <ScalingChart
-            rows={view.rows.map(({ size, counts }) => ({ size, values: counts }))}
-            series={view.columns.flatMap(({ counter, label, stroke }) =>
-              stroke ? [{ id: counter, label, stroke }] : [],
-            )}
-            unit={view.unit}
-            size={view.size}
-            log={view.log}
+          <ChartLines
+            ariaLabel={`${view.unit} by ${view.size.toLowerCase()}. The table below has every value.`}
+            series={view.columns
+              .filter(({ charted }) => charted)
+              .map(({ counter, label }) => ({
+                id: counter,
+                label,
+                points: view.rows.map(({ size, counts }) => ({ x: size, y: counts[counter] })),
+              }))}
+            xLabel={view.size}
+            xScale="even"
+            yLabel={view.unit}
+            yScale={view.log ? "log" : "linear"}
           />
         </SurfaceContent>
       </Surface>
-      <div className="overflow-x-auto rounded-md border border-border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{view.size}</TableHead>
-              {view.columns.map(({ counter, label }) => (
-                <TableHead key={counter} className="text-right">
-                  {label}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody className="font-mono tabular-nums">
-            {view.rows.map(({ size, counts }, index) => (
-              <TableRow key={size}>
-                <TableCell>{number.format(size)}</TableCell>
-                {view.columns.map(({ counter }) => {
-                  const milliseconds = live[index]?.milliseconds[counter];
-                  return (
-                    <TableCell key={counter} className="text-right">
-                      {number.format(counts[counter])}
-                      {milliseconds === undefined ? null : (
-                        <div className="text-xs text-muted-foreground">
-                          {number.format(milliseconds)} ms
-                        </div>
-                      )}
-                    </TableCell>
-                  );
-                })}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <Table
+        ariaLabel="All counts"
+        columns={columns}
+        density="compact"
+        rowKey="size"
+        rows={view.rows}
+      />
       {done ? (
         <p className="px-1 text-sm text-muted-foreground">
           Times measured once in {browserName(navigator.userAgent)}.

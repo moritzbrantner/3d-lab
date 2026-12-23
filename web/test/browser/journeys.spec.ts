@@ -87,10 +87,10 @@ const experiments: Record<
         { timeout: 30_000 },
       ),
   },
-  "/costs/": {
+  "/benchmarks/": {
     change: (page) => button(page, "Run in this browser").click(),
     async expect(page, used, state) {
-      const [pressed, ...cells] = addresses[addressOf(state)].costs!;
+      const [pressed, ...cells] = addresses[addressOf(state)].benchmark!;
       await expect(main(page).locator('[aria-pressed="true"]')).toHaveText(pressed);
       if (used) {
         const status = main(page).getByRole("status");
@@ -192,7 +192,7 @@ for (const [index, journey] of journeys.entries()) {
 }
 
 test("a broken link shows the default instead of failing", async ({ page }) => {
-  await page.goto("costs/?workload=nope");
+  await page.goto("benchmarks/?workload=nope");
   await expect(main(page).locator('[aria-pressed="true"]')).toHaveText("Editing a mesh");
   await page.goto("./?lesson=nope");
   await expect(page.getByLabel("Interactive 3D view for Coordinate systems")).toBeVisible();

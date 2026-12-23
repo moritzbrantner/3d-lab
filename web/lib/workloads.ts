@@ -1,5 +1,5 @@
 /**
- * The counted workloads of the Costs page and of `scripts/performance.ts`. Every count is exact and
+ * The counted workloads of the Benchmarks page and of `scripts/performance.ts`. Every count is exact and
  * the same on every machine. No clock is read here.
  */
 import * as THREE from "three";

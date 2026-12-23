@@ -7,6 +7,8 @@ const repositoryName = "3d-lab";
 const nextConfig: NextConfig = {
   output: "export",
   trailingSlash: true,
+  // Both are used from source, which needs no build when they are installed.
+  transpilePackages: ["@moritzbrantner/charts", "@moritzbrantner/tables"],
   // The app and reusable renderer share this repository. Resolve the runtime
   // adapter directly, avoiding Bun file:.. package.json symlink redirects in
   // Turbopack. TypeScript still checks the public package's declaration export.
