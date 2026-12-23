@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 
 import contract from "../../.performance/contract.json";
-import { browserName, costViews, runHere, type Live } from "./costs";
+import { browserName, benchmarks, runHere, type Live } from "./benchmarks";
 
 test("the pages show every counter of the contract", () => {
   for (const { id, metrics } of contract.operations) {
-    const shown = costViews.filter(({ workload }) => workload.id === id);
+    const shown = benchmarks.filter(({ workload }) => workload.id === id);
     const counters = new Set(shown.flatMap(({ columns }) => columns.map(({ counter }) => counter)));
     const declared = metrics.map(({ name }) => name).filter((name) => name !== "spheres-drawn");
     expect([...counters].sort()).toEqual(declared.sort());
@@ -16,7 +16,7 @@ test("the pages show every counter of the contract", () => {
 });
 
 test("a run here is compared with the committed counts", async () => {
-  const [view] = costViews;
+  const [view] = benchmarks;
   const small = { ...view, rows: view.rows.slice(0, 1) };
   const live: Live[] = [];
   await runHere(small, (row) => live.push(row));

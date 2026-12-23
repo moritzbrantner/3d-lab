@@ -2,8 +2,8 @@ import committed from "../../.performance/results.json";
 import { countedWorkloads, type CountedWorkload, type Counts } from "./workloads";
 
 export type Row = { size: number; counts: Counts };
-export type Column = { counter: string; label: string; stroke?: string };
-export type CostView = {
+export type Column = { counter: string; label: string; charted?: true };
+export type Benchmark = {
   id: string;
   label: string;
   description: string;
@@ -13,7 +13,6 @@ export type CostView = {
   unit: string;
   /** Spreads counts that differ by orders of magnitude. */
   log?: boolean;
-  /** A stroke puts the column into the chart. */
   columns: Column[];
   /** The committed counts that CI reproduces exactly. */
   rows: Row[];
@@ -27,14 +26,14 @@ function rows({ id, dimension }: CountedWorkload): Row[] {
   }));
 }
 
-const copies: Omit<CostView, "id" | "label" | "description" | "columns" | "unit"> = {
+const copies: Omit<Benchmark, "id" | "label" | "description" | "columns" | "unit"> = {
   workload: countedWorkloads.edits,
   size: "Triangles in the mesh",
   log: true,
   rows: rows(countedWorkloads.edits),
 };
 
-export const costViews: CostView[] = [
+export const benchmarks: Benchmark[] = [
   {
     ...copies,
     id: "edits",
@@ -44,8 +43,8 @@ export const costViews: CostView[] = [
     unit: "Numbers copied",
     columns: [
       { counter: "triangles-changed", label: "Triangles changed" },
-      { counter: "array-values-copied", label: "Plain arrays", stroke: "var(--chart-4)" },
-      { counter: "chunk-values-copied", label: "Shared chunks", stroke: "var(--chart-2)" },
+      { counter: "array-values-copied", label: "Plain arrays", charted: true },
+      { counter: "chunk-values-copied", label: "Shared chunks", charted: true },
     ],
   },
   {
@@ -57,8 +56,8 @@ export const costViews: CostView[] = [
     unit: "Numbers sent",
     columns: [
       { counter: "triangles-changed", label: "Triangles changed" },
-      { counter: "rebuilt-values-uploaded", label: "New buffers", stroke: "var(--chart-4)" },
-      { counter: "changed-values-uploaded", label: "Changed ranges", stroke: "var(--chart-2)" },
+      { counter: "rebuilt-values-uploaded", label: "New buffers", charted: true },
+      { counter: "changed-values-uploaded", label: "Changed ranges", charted: true },
     ],
   },
   {
@@ -70,8 +69,8 @@ export const costViews: CostView[] = [
     size: "Farthest distance",
     unit: "Triangles drawn",
     columns: [
-      { counter: "full-triangles", label: "Full detail", stroke: "var(--chart-4)" },
-      { counter: "chosen-triangles", label: "Chosen detail", stroke: "var(--chart-2)" },
+      { counter: "full-triangles", label: "Full detail", charted: true },
+      { counter: "chosen-triangles", label: "Chosen detail", charted: true },
       { counter: "level-switches", label: "Level changes" },
       { counter: "switches-without-margin", label: "Without the margin" },
     ],
@@ -82,7 +81,7 @@ export const costViews: CostView[] = [
 export type Live = { milliseconds: Counts; matches: boolean };
 
 /** Runs a workload in this browser, size by size, and compares every count with the committed one. */
-export async function runHere({ workload, rows }: CostView, onRow: (row: Live) => void) {
+export async function runHere({ workload, rows }: Benchmark, onRow: (row: Live) => void) {
   for (const { size, counts } of rows) {
     // Lets the page show the previous row before the next one blocks it.
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -97,6 +96,7 @@ export async function runHere({ workload, rows }: CostView, onRow: (row: Live) =
     onRow({ milliseconds, matches: [...names].every((name) => counted[name] === counts[name]) });
   }
 }
+
 /** Browser and system, as a caption for measured times. */
 export function browserName(agent: string): string {
   const [, name, version] = /(Firefox|Edg|OPR|Chrome|Version)\/(\d+)/.exec(
