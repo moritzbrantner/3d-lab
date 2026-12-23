@@ -1,11 +1,12 @@
 // Explicit acquisition for the real-release acceptance tier; ordinary tests are offline.
-// The Ranger's sword and shield come from the rolling `humanoid-equipment` release (asset-tooling #517): the compact
+// The generic male body is the reference humanoid; the ready-dressed Ranger figure is retired (asset-tooling #1285).
+// Its sword and shield come from the rolling `humanoid-equipment` release (asset-tooling #517): the compact
 // index and the full bundle merge its entries in, so the acceptance reads them as before.
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-const output = resolve(process.argv[2] ?? "target/ranger-rolling");
+const output = resolve(process.argv[2] ?? "target/humanoid-rolling");
 const releases = "https://github.com/moritzbrantner/asset-tooling/releases/download/";
-const base = `${releases}humanoid-ranger-male/`;
+const base = `${releases}humanoid-body-male/`;
 const equipmentBase = `${releases}humanoid-equipment/`;
 const ITEMS = ["equipment.sword.arming", "equipment.shield.heater"];
 const isItem = (key: string) => key.startsWith("equipment.");
@@ -16,7 +17,7 @@ const acquire = async (file: string, path: string, from = base) => {
   const start = performance.now();
   const response = await fetch(from + file, { signal: AbortSignal.timeout(120_000) });
   if (!response.ok) {
-    throw Error(`Ranger download ${file}: ${response.status}`);
+    throw Error(`Humanoid download ${file}: ${response.status}`);
   }
   const bytes = new Uint8Array(await response.arrayBuffer());
   await writeFile(path, bytes);
@@ -35,24 +36,24 @@ const readIndex = async (file: string, from: string) => {
   }
   return index;
 };
-const rangerIndex = await readIndex("humanoid-ranger-male.index.json", base);
+const bodyIndex = await readIndex("humanoid-body-male.index.json", base);
 const equipmentIndex = await readIndex("humanoid-equipment.index.json", equipmentBase);
 const index = {
-  ...rangerIndex,
+  ...bodyIndex,
   entries: [
-    ...rangerIndex.entries.filter((entry: any) => !isItem(entry.key)),
+    ...bodyIndex.entries.filter((entry: any) => !isItem(entry.key)),
     ...equipmentIndex.entries.filter((entry: any) => isItem(entry.key)),
   ],
 };
-await writeFile(resolve(output, "compact/humanoid-ranger-male.index.json"), JSON.stringify(index, null, 2));
+await writeFile(resolve(output, "compact/humanoid-body-male.index.json"), JSON.stringify(index, null, 2));
 const entries = index.entries.filter(
   (entry: any) =>
-    (entry.key === "humanoid.ranger.male" &&
-      ["default", "outfit.knight"].includes(entry.variant)) ||
+    (entry.key === "humanoid.body.male" &&
+      ["default", "skin.light"].includes(entry.variant)) ||
     (ITEMS.includes(entry.key) && entry.variant === "default"),
 );
 if (entries.length !== 4) {
-  throw Error("Ranger acceptance needs default, knight, sword and shield");
+  throw Error("humanoid acceptance needs default, light skin, sword and shield");
 }
 const sources = new Map<string, string>();
 for (const entry of entries) {
@@ -86,9 +87,9 @@ const unpack = async (tar: string, from: string, into: string) => {
     throw Error(`unpack ${tar}: ${unpacked.stderr}`);
   }
 };
-await unpack("humanoid.ranger.male.tar", base, resolve(output, "full"));
-// The full bundle takes the equipment bundle's items: its content-addressed files beside the Ranger's, and its
-// manifest entries in place of the Ranger's own.
+await unpack("humanoid.body.male.tar", base, resolve(output, "full"));
+// The full bundle takes the equipment bundle's items: its content-addressed files beside the body's, and its
+// manifest entries in place of any of the body's own.
 const equipmentDir = resolve(output, "full-equipment");
 await rm(equipmentDir, { recursive: true, force: true });
 await unpack("humanoid.equipment.tar", equipmentBase, equipmentDir);
