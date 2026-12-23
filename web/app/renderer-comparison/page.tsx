@@ -1,24 +1,22 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { BrowserWebGpuLab } from "@/components/browser-webgpu-lab";
-import { RendererComparisonLab } from "@/components/renderer-comparison-lab";
-import styles from "@/components/renderer-comparison-lab.module.css";
+import { RendererApiMapping, RendererComparisonLab } from "@/components/renderer-comparison-lab";
+import { LabPage } from "@/components/lab";
 
-export default function RendererComparisonPage() {
+export const metadata: Metadata = {
+  title: "Renderers",
+  description: "Compare Three.js, native wgpu and raw browser WebGPU on one indexed draw.",
+};
+
+export default function Page() {
   return (
-    <main>
-      <header className="hero">
-        <p className="eyebrow">Renderer comparison / indexed draw</p>
-        <h1>One mesh. Two levels of abstraction.</h1>
-        <p className="lede">
-          Follow renderer-independent geometry into Three.js, native wgpu, and one deliberately small raw browser
-          WebGPU pipeline. The concepts stay shared even when each API exposes different machinery.
-        </p>
-      </header>
+    <LabPage
+      title="The same draw at three levels"
+      description="Three.js, native wgpu and raw WebGPU need the same data and expose different steps."
+    >
       <RendererComparisonLab />
       <BrowserWebGpuLab />
-      <Link href="/" className={styles.backLink}>
-        ← Back to 3D fundamentals
-      </Link>
-    </main>
+      <RendererApiMapping />
+    </LabPage>
   );
 }

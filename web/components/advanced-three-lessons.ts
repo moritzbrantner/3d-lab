@@ -26,7 +26,11 @@ const ADVANCED_IDS = new Set<LessonId>([
 
 function disposeObject(root: THREE.Object3D) {
   root.traverse((object) => {
-    if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+    if (
+      object instanceof THREE.Mesh ||
+      object instanceof THREE.Line ||
+      object instanceof THREE.Points
+    ) {
       object.geometry.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       materials.forEach((material) => material.dispose());
@@ -42,13 +46,13 @@ function markerMaterial() {
   return new THREE.MeshNormalMaterial();
 }
 
-function buildMatrixComposition(initial: AdvancedLessonState): AdvancedSceneRuntime {
+function buildMatrixComposition(initial: AdvancedLessonState, ink: number): AdvancedSceneRuntime {
   const root = new THREE.Group();
   root.add(new THREE.AxesHelper(1.8));
 
   const source = new THREE.LineSegments(
     new THREE.EdgesGeometry(markerGeometry()),
-    new THREE.LineBasicMaterial({ transparent: true, opacity: 0.45 }),
+    new THREE.LineBasicMaterial({ color: ink, transparent: true, opacity: 0.45 }),
   );
   source.position.x = -1.3;
   root.add(source);
@@ -101,20 +105,24 @@ function buildHierarchy(initial: AdvancedLessonState): AdvancedSceneRuntime {
   return { root, setState: apply, tick: () => {}, dispose: () => {} };
 }
 
-function buildKeyframes(initial: AdvancedLessonState): AdvancedSceneRuntime {
+function buildKeyframes(initial: AdvancedLessonState, ink: number): AdvancedSceneRuntime {
   const root = new THREE.Group();
   const target = new THREE.Mesh(markerGeometry(), markerMaterial());
   root.add(target);
 
   const path = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints(KEYFRAME_POSITIONS.map(([x, y, z]) => new THREE.Vector3(x, y, z))),
-    new THREE.LineBasicMaterial(),
+    new THREE.BufferGeometry().setFromPoints(
+      KEYFRAME_POSITIONS.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    ),
+    new THREE.LineBasicMaterial({ color: ink }),
   );
   root.add(path);
 
   const keyframePoints = new THREE.Points(
-    new THREE.BufferGeometry().setFromPoints(KEYFRAME_POSITIONS.map(([x, y, z]) => new THREE.Vector3(x, y, z))),
-    new THREE.PointsMaterial({ size: 0.14, sizeAttenuation: true }),
+    new THREE.BufferGeometry().setFromPoints(
+      KEYFRAME_POSITIONS.map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+    ),
+    new THREE.PointsMaterial({ color: ink, size: 0.14, sizeAttenuation: true }),
   );
   root.add(keyframePoints);
 
@@ -332,16 +340,17 @@ function buildGltfAnimation(initial: AdvancedLessonState): AdvancedSceneRuntime 
 export function buildAdvancedLessonScene(
   id: LessonId,
   initial: AdvancedLessonState,
+  ink: number,
 ): AdvancedSceneRuntime | null {
   if (!ADVANCED_IDS.has(id)) return null;
 
   switch (id) {
     case "matrix-composition":
-      return buildMatrixComposition(initial);
+      return buildMatrixComposition(initial, ink);
     case "hierarchy":
       return buildHierarchy(initial);
     case "keyframes":
-      return buildKeyframes(initial);
+      return buildKeyframes(initial, ink);
     case "quaternions":
       return buildQuaternionComparison(initial);
     case "skinning":

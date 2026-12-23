@@ -7,7 +7,9 @@ describe("batched teaching character", () => {
   test("ratchets 31 authored parts into one smoothly weighted mesh and three color-pass groups", () => {
     const character = buildCharacterModel();
     let meshCount = 0;
-    character.model.traverse((object) => { if ((object as THREE.Mesh).isMesh) meshCount += 1; });
+    character.model.traverse((object) => {
+      if ((object as THREE.Mesh).isMesh) meshCount += 1;
+    });
     expect(meshCount).toBe(1);
     expect(character.sourceDraws).toBe(31);
     expect(character.materialDraws).toBe(3);
@@ -19,7 +21,12 @@ describe("batched teaching character", () => {
     const weights = character.mesh.geometry.getAttribute("skinWeight");
     let smoothVertices = 0;
     for (let vertex = 0; vertex < weights.count; vertex += 1) {
-      const lanes = [weights.getX(vertex), weights.getY(vertex), weights.getZ(vertex), weights.getW(vertex)];
+      const lanes = [
+        weights.getX(vertex),
+        weights.getY(vertex),
+        weights.getZ(vertex),
+        weights.getW(vertex),
+      ];
       expect(lanes.reduce((sum, weight) => sum + weight, 0)).toBeCloseTo(1, 5);
       expect(lanes.filter((weight) => weight > 0).length).toBeLessThanOrEqual(2);
       if (lanes.filter((weight) => weight > 0).length > 1) smoothVertices += 1;
@@ -62,7 +69,8 @@ describe("batched teaching character", () => {
     const indices = character.mesh.geometry.getAttribute("skinIndex");
     const shoulderY = character.bones.leftUpperArm.getWorldPosition(new THREE.Vector3()).y;
     const point = new THREE.Vector3();
-    let left = Infinity, right = -Infinity;
+    let left = Infinity,
+      right = -Infinity;
     for (let vertex = 0; vertex < indices.count; vertex += 1) {
       if (indices.getX(vertex) !== chestIndex) continue;
       character.mesh.getVertexPosition(vertex, point).applyMatrix4(character.mesh.matrixWorld);
@@ -97,9 +105,14 @@ describe("batched teaching character", () => {
     scene.add(character.model, character.skeletonHelper);
     const counts = new Map<THREE.BufferGeometry | THREE.Material, number>();
     const helperMaterials = Array.isArray(character.skeletonHelper.material)
-      ? character.skeletonHelper.material : [character.skeletonHelper.material];
-    const resources = [character.mesh.geometry, character.skeletonHelper.geometry,
-      ...character.materials, ...helperMaterials];
+      ? character.skeletonHelper.material
+      : [character.skeletonHelper.material];
+    const resources = [
+      character.mesh.geometry,
+      character.skeletonHelper.geometry,
+      ...character.materials,
+      ...helperMaterials,
+    ];
     for (const resource of resources) {
       counts.set(resource, 0);
       resource.addEventListener("dispose", () => counts.set(resource, counts.get(resource)! + 1));

@@ -83,22 +83,35 @@ export function parseScreenSpaceLodEvidence(raw: unknown): ScreenSpaceLodEvidenc
       fail(`level ${index} references a missing vertex`);
     }
   });
-  if (!Array.isArray(evidence.viewports) || evidence.viewports.length === 0) fail("expected viewport tables");
-  const policyKey = (policy: LodPolicyEvidence) => `${policy.maxPixelError}/${policy.hysteresisPercent}`;
+  if (!Array.isArray(evidence.viewports) || evidence.viewports.length === 0)
+    fail("expected viewport tables");
+  const policyKey = (policy: LodPolicyEvidence) =>
+    `${policy.maxPixelError}/${policy.hysteresisPercent}`;
   const policyKeys = evidence.viewports[0].policies.map(policyKey).join();
   let previousHeight = 0;
   for (const viewport of evidence.viewports) {
-    if (!(viewport.heightPixels > previousHeight)) fail("viewport heights must be positive and ascending");
+    if (!(viewport.heightPixels > previousHeight))
+      fail("viewport heights must be positive and ascending");
     previousHeight = viewport.heightPixels;
     if (viewport.projectedErrorPixels.length !== count) fail("projected error sample count");
-    if (viewport.projectedErrorPixels.some((row) => row.length !== levelCount)) fail("projected error level count");
-    if (viewport.policies.map(policyKey).join() !== policyKeys) fail("every viewport must offer the same policies");
+    if (viewport.projectedErrorPixels.some((row) => row.length !== levelCount))
+      fail("projected error level count");
+    if (viewport.policies.map(policyKey).join() !== policyKeys)
+      fail("every viewport must offer the same policies");
     for (const policy of viewport.policies) {
-      const rows = [policy.idealLevel, ...policy.selectedLevelByPrevious, ...policy.reasonByPrevious];
-      if (policy.selectedLevelByPrevious.length !== levelCount || policy.reasonByPrevious.length !== levelCount) {
+      const rows = [
+        policy.idealLevel,
+        ...policy.selectedLevelByPrevious,
+        ...policy.reasonByPrevious,
+      ];
+      if (
+        policy.selectedLevelByPrevious.length !== levelCount ||
+        policy.reasonByPrevious.length !== levelCount
+      ) {
         fail("policy tables must cover every previous level");
       }
-      if (rows.some((row) => row.length !== count)) fail("policy tables must cover every distance sample");
+      if (rows.some((row) => row.length !== count))
+        fail("policy tables must cover every distance sample");
     }
   }
   return evidence;
@@ -123,12 +136,18 @@ export function viewportHeights(evidence: ScreenSpaceLodEvidence): number[] {
  * height that fits, or the shortest one when nothing fits. The canvas is then
  * rendered at exactly that CSS height, so the selected tables match what is drawn.
  */
-export function fitViewportHeight(evidence: ScreenSpaceLodEvidence, availableHeight: number): number {
+export function fitViewportHeight(
+  evidence: ScreenSpaceLodEvidence,
+  availableHeight: number,
+): number {
   const heights = viewportHeights(evidence);
   return heights.filter((height) => height <= availableHeight).at(-1) ?? heights[0];
 }
 
-export function findViewport(evidence: ScreenSpaceLodEvidence, heightPixels: number): LodViewportEvidence {
+export function findViewport(
+  evidence: ScreenSpaceLodEvidence,
+  heightPixels: number,
+): LodViewportEvidence {
   const viewport = evidence.viewports.find((candidate) => candidate.heightPixels === heightPixels);
   if (!viewport) throw new Error(`No Rust evidence for a ${heightPixels} px viewport`);
   return viewport;
@@ -140,10 +159,14 @@ export function findPolicy(
   hysteresisPercent: number,
 ): LodPolicyEvidence {
   const policy = viewport.policies.find(
-    (candidate) => candidate.maxPixelError === maxPixelError && candidate.hysteresisPercent === hysteresisPercent,
+    (candidate) =>
+      candidate.maxPixelError === maxPixelError &&
+      candidate.hysteresisPercent === hysteresisPercent,
   );
   if (!policy) {
-    throw new Error(`No Rust evidence for ${maxPixelError} px / ${hysteresisPercent}% at ${viewport.heightPixels} px`);
+    throw new Error(
+      `No Rust evidence for ${maxPixelError} px / ${hysteresisPercent}% at ${viewport.heightPixels} px`,
+    );
   }
   return policy;
 }
@@ -231,7 +254,12 @@ export function initialLodLabState(
 ): LodLabState {
   const index = distanceIndex(evidence, distance);
   const viewport = findViewport(evidence, viewportHeight);
-  const decision = lookupDecision(evidence, findPolicy(viewport, maxPixelError, hysteresisPercent), 0, index);
+  const decision = lookupDecision(
+    evidence,
+    findPolicy(viewport, maxPixelError, hysteresisPercent),
+    0,
+    index,
+  );
   return {
     viewportHeight,
     distanceIndex: index,
@@ -261,7 +289,11 @@ export function reduceLodLab(
     next.hysteresisPercent = action.hysteresisPercent ?? state.hysteresisPercent;
   }
   if (action.type === "override") next.overrideLevel = action.level;
-  const policy = findPolicy(findViewport(evidence, next.viewportHeight), next.maxPixelError, next.hysteresisPercent);
+  const policy = findPolicy(
+    findViewport(evidence, next.viewportHeight),
+    next.maxPixelError,
+    next.hysteresisPercent,
+  );
   next.decision = lookupDecision(evidence, policy, state.shownLevel, next.distanceIndex);
   next.shownLevel = next.overrideLevel ?? next.decision.level;
   return next;

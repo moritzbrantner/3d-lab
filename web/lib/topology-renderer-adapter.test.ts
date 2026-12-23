@@ -39,14 +39,19 @@ function pick(object: THREE.Object3D, x: number, z: number, fromAbove: boolean) 
   return raycaster.intersectObject(object, false)[0] ?? null;
 }
 
-function expectMatchesReference(adapter: TopologyGeometryAdapter, topology: PersistentMeshTopology): void {
+function expectMatchesReference(
+  adapter: TopologyGeometryAdapter,
+  topology: PersistentMeshTopology,
+): void {
   const reference = referenceMesh(topology);
   const referenceGeometry = reference.geometry;
   const geometry = (adapter.object as THREE.Mesh).geometry;
   const vertexValues = topology.vertexCount * 3;
 
   const position = geometry.getAttribute("position").array as Float32Array;
-  expect([...position.subarray(0, vertexValues)]).toEqual([...(referenceGeometry.getAttribute("position").array as Float32Array)]);
+  expect([...position.subarray(0, vertexValues)]).toEqual([
+    ...(referenceGeometry.getAttribute("position").array as Float32Array),
+  ]);
 
   const normal = geometry.getAttribute("normal").array as Float32Array;
   const referenceNormal = referenceGeometry.getAttribute("normal").array as Float32Array;
@@ -107,7 +112,11 @@ describe("localized topology renderer adapter", () => {
     const adapter = createTopologyGeometryAdapter(material, source);
     const object = adapter.object;
 
-    const inset = performPersistentMeshTopologyOperation(source, { kind: "inset-face", triangleIndex: 17, ratio: 0.25 });
+    const inset = performPersistentMeshTopologyOperation(source, {
+      kind: "inset-face",
+      triangleIndex: 17,
+      ratio: 0.25,
+    });
     const work = adapter.update(inset.topology);
 
     expect(adapter.object).toBe(object);
@@ -116,7 +125,7 @@ describe("localized topology renderer adapter", () => {
     expect(work.positionValuesUploaded).toBe(9);
     expect(work.indexValuesUploaded).toBeLessThanOrEqual(TOPOLOGY_TRIANGLE_CHUNK_SIZE * 3 * 2);
     expect(work.normalVerticesRecomputed).toBeLessThan(inset.topology.vertexCount / 4);
-    expect(work.normalValuesUploaded).toBeLessThan(inset.topology.vertexCount * 3 / 4);
+    expect(work.normalValuesUploaded).toBeLessThan((inset.topology.vertexCount * 3) / 4);
     expectMatchesReference(adapter, inset.topology);
     adapter.dispose();
   });
@@ -165,7 +174,11 @@ describe("localized topology renderer adapter", () => {
 
     // Growth past the initial vertex capacity replaces buffers but never the geometry.
     for (let edit = 0; edit < 40; edit += 1) {
-      apply({ kind: "inset-face", triangleIndex: (edit * 37 + 11) % topology.triangleCount, ratio: 0.2 });
+      apply({
+        kind: "inset-face",
+        triangleIndex: (edit * 37 + 11) % topology.triangleCount,
+        ratio: 0.2,
+      });
     }
     expect(total.bufferReplacementCount).toBeGreaterThan(0);
 

@@ -10,7 +10,8 @@ import {
   SIMPLE_SKIN_SOURCE,
   type ImportedSkinnedModel,
 } from "@/lib/imported-skin";
-import styles from "./character-rig-lab.module.css";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
+import { Facts, Lab, Note, viewportClass } from "./lab";
 
 type Runtime = ImportedSkinnedModel & {
   renderer: THREE.WebGLRenderer;
@@ -62,11 +63,10 @@ export function ImportedSkinLab() {
 
     void (async () => {
       try {
-        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0c111a);
         scene.add(new THREE.HemisphereLight(0xe6efff, 0x263044, 2.6));
         const key = new THREE.DirectionalLight(0xffffff, 3);
         key.position.set(3, 5, 4);
@@ -111,8 +111,17 @@ export function ImportedSkinLab() {
         resize();
 
         runtime = {
-          ...imported, renderer, scene, camera, controls, mixer, action,
-          frameId: 0, resizeObserver, time: 0, playing: true,
+          ...imported,
+          renderer,
+          scene,
+          camera,
+          controls,
+          mixer,
+          action,
+          frameId: 0,
+          resizeObserver,
+          time: 0,
+          playing: true,
         };
         runtimeRef.current = runtime;
         canvas.dataset.importedReady = "true";
@@ -163,45 +172,59 @@ export function ImportedSkinLab() {
   }, []);
 
   return (
-    <section className={styles.lab} aria-labelledby="imported-skin-heading">
-      <div className={styles.viewportPanel}>
-        <div className={styles.headingRow}>
-          <div>
-            <p className="eyebrow">Canonical imported asset</p>
-            <h2 id="imported-skin-heading">Khronos SimpleSkin through the same weighted renderer boundary.</h2>
-          </div>
-          <p>The fixture is vendored and verified, so the demo works offline and does not depend on a runtime CDN.</p>
-        </div>
-        <canvas ref={canvasRef} className={styles.canvas} aria-label="Imported Khronos SimpleSkin animation" />
-        {error ? <p role="alert">{error}</p> : null}
-      </div>
-      <aside className={styles.controlsPanel}>
-        <div>
-          <span className={styles.sectionLabel}>Imported clip</span>
-          <strong>{ready ? "animation_0" : "Loading…"}</strong>
-        </div>
-        <label className={styles.rangeControl}>
-          <span>Timeline <output>{time.toFixed(3)} s / {duration.toFixed(3)} s</output></span>
-          <input type="range" min={0} max={duration} step="0.001" value={Math.min(time, duration)}
-            onChange={(event) => seek(Number(event.target.value))} disabled={!ready} />
-        </label>
-        <PrecisionRange className={styles.rangeControl} label="Imported animation time"
-          value={time} min={0} max={duration} step={0.001} unit="seconds"
-          onEditStart={() => {
-            const runtime = runtimeRef.current;
-            if (runtime) runtime.playing = false;
-            setPlaying(false);
-          }}
-          onChange={seek} />
-        <button type="button" className={styles.primaryButton} onClick={togglePlaying} disabled={!ready}>
-          {playing ? "Pause imported animation" : "Play imported animation"}
-        </button>
-        <div className={styles.boundary}>
-          <strong>Source and ownership</strong>
-          <p>{SIMPLE_SKIN_SOURCE.provider}, pinned revision <code>{SIMPLE_SKIN_SOURCE.revision.slice(0, 12)}</code>, {SIMPLE_SKIN_SOURCE.license}.</p>
-          <p>GLTFLoader parses the asset. The adapter extracts explicit indexed geometry, joints, weights and bind data; the reusable renderer validates and batches them. Animation clips and provenance remain outside the renderer.</p>
-        </div>
-      </aside>
-    </section>
+    <Lab
+      id="imported-skin-heading"
+      title="The same skinning with an imported file"
+      viewport={
+        <>
+          <canvas
+            ref={canvasRef}
+            className={viewportClass}
+            aria-label="Imported Khronos SimpleSkin animation"
+          />
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </>
+      }
+      controls={
+        <>
+          <Facts
+            facts={[
+              { label: "Clip", value: ready ? "animation_0" : "Loading" },
+              { label: "Length", value: `${duration.toFixed(3)} s` },
+            ]}
+          />
+          <Button onClick={togglePlaying} disabled={!ready}>
+            {playing ? "Pause imported animation" : "Play imported animation"}
+          </Button>
+          <PrecisionRange
+            label="Imported animation time"
+            value={time}
+            min={0}
+            max={duration}
+            step={0.001}
+            unit="seconds"
+            disabled={!ready}
+            onEditStart={() => {
+              const runtime = runtimeRef.current;
+              if (runtime) runtime.playing = false;
+              setPlaying(false);
+            }}
+            onChange={seek}
+          />
+          <Note title="Khronos SimpleSkin">
+            <p>
+              {SIMPLE_SKIN_SOURCE.provider}, revision{" "}
+              <code>{SIMPLE_SKIN_SOURCE.revision.slice(0, 12)}</code>, {SIMPLE_SKIN_SOURCE.license}.
+              GLTFLoader reads the file; joints, weights and bind matrices then take the same path
+              as the character above.
+            </p>
+          </Note>
+        </>
+      }
+    />
   );
 }

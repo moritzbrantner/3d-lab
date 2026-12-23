@@ -1,5 +1,8 @@
 "use client";
 
+// The evidence workflows also build this file inside the base revision to replay one workload.
+// Keep it free of components from the site around it.
+
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { subdividedPlane } from "@/lib/mesh";
@@ -152,7 +155,11 @@ export function TopologyRendererPerformanceCanary() {
       camera.position.set(2.8, 2.3, 3.5);
       camera.lookAt(0, 0, 0);
       scene.add(new THREE.HemisphereLight(0xdce8ff, 0x20283a, 2.2));
-      const material = new THREE.MeshStandardMaterial({ color: 0xaebbc9, roughness: 0.72, metalness: 0.06 });
+      const material = new THREE.MeshStandardMaterial({
+        color: 0xaebbc9,
+        roughness: 0.72,
+        metalness: 0.06,
+      });
       const adapter = createTopologyGeometryAdapter(material, createPersistentMeshTopology(mesh));
       scene.add(adapter.object);
       renderer.render(scene, camera);
@@ -240,15 +247,26 @@ export function TopologyRendererPerformanceCanary() {
   };
 
   return (
-    <section aria-labelledby="topology-renderer-performance-heading">
-      <h2 id="topology-renderer-performance-heading">Topology renderer performance canary</h2>
+    <section
+      className="grid justify-items-start gap-4 text-sm leading-6"
+      aria-labelledby="topology-renderer-performance-heading"
+    >
+      <h2 className="text-base font-medium" id="topology-renderer-performance-heading">
+        Topology renderer performance canary
+      </h2>
       <p>
-        The canary performs {OPERATION_COUNT} deterministic topology edits and renders each one through the same localized
-        renderer adapter as the topology editor. Counters show uploaded position, normal and index values, upload ranges,
-        recomputed normals and buffer replacements; a regression to whole-mesh materialization or replacement shows up as
-        nonzero materialization, full-preparation or geometry-creation counts.
+        The canary performs {OPERATION_COUNT} deterministic topology edits and renders each one
+        through the same localized renderer adapter as the topology editor. Counters show uploaded
+        position, normal and index values, upload ranges, recomputed normals and buffer
+        replacements; a regression to whole-mesh materialization or replacement shows up as nonzero
+        materialization, full-preparation or geometry-creation counts.
       </p>
-      <button type="button" onClick={run} disabled={state.status === "booting" || state.status === "running"}>
+      <button
+        type="button"
+        className="min-h-10 rounded-md bg-primary px-4 font-medium text-primary-foreground disabled:opacity-50"
+        onClick={run}
+        disabled={state.status === "booting" || state.status === "running"}
+      >
         Run topology renderer canary
       </button>
       <p data-testid="topology-renderer-canary-status">Status: {state.status}</p>
@@ -257,9 +275,15 @@ export function TopologyRendererPerformanceCanary() {
         width={960}
         height={540}
         style={{ width: "100%", maxWidth: 960, height: "auto", display: "block" }}
+        aria-label="Benchmark output"
       />
-      <pre data-testid="topology-renderer-canary-observations">
-        {state.work ? JSON.stringify(state, null, 2) : "No topology renderer work observations captured yet."}
+      <pre
+        className="max-w-full overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs"
+        data-testid="topology-renderer-canary-observations"
+      >
+        {state.work
+          ? JSON.stringify(state, null, 2)
+          : "No topology renderer work observations captured yet."}
       </pre>
     </section>
   );

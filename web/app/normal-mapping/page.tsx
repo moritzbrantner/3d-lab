@@ -1,21 +1,19 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { NormalMappingLab } from "@/components/normal-mapping-lab";
-import styles from "@/components/normal-mapping-lab.module.css";
+import { LabPage } from "@/components/lab";
 
-export default function NormalMappingPage() {
+export const metadata: Metadata = {
+  title: "Normal mapping",
+  description: "See how tangents, bitangents and a normal map change lighting on a flat quad.",
+};
+
+export default function Page() {
   return (
-    <main>
-      <Link href="/" className={styles.backLink}>
-        ← Back to fundamentals
-      </Link>
-      <header className={styles.pageHeader}>
-        <p className="eyebrow">3d-lab / tangent space</p>
-        <h1>Normal mapping only works after geometry defines a local coordinate frame.</h1>
-        <p className="lede">
-          Follow the tangent, bitangent, normal, UV, and handedness data that lets a texture-space direction become a lighting normal. The mesh stays flat; only the shading frame changes.
-        </p>
-      </header>
+    <LabPage
+      title="Detail without geometry"
+      description="A normal map changes the light on a surface that stays flat."
+    >
       <NormalMappingLab />
-    </main>
+    </LabPage>
   );
 }

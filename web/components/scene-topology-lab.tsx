@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
+import { viewportGrid } from "@/lib/three-resources";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createEditorScene } from "@/lib/scene-editor";
 import {
@@ -31,7 +32,9 @@ import {
   type TopologyRendererWorkObservations,
 } from "@/lib/topology-renderer-adapter";
 import type { Vec3 } from "@/lib/mesh";
-import styles from "./scene-topology-lab.module.css";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
+import { Choice, Facts, Lab, Pick, viewportClass } from "./lab";
+import { PrecisionRange } from "./PrecisionRange";
 
 type SelectionMode = "face" | "edge";
 
@@ -84,7 +87,11 @@ function nearestPersistentTriangleEdge(
   point: Vec3,
 ): MeshEdge {
   const [a, b, c] = persistentTriangleAt(topology, triangleIndex);
-  const candidates: readonly MeshEdge[] = [[a, b], [b, c], [c, a]];
+  const candidates: readonly MeshEdge[] = [
+    [a, b],
+    [b, c],
+    [c, a],
+  ];
   let best = normalizedEdge(candidates[0]);
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const edge of candidates) {
@@ -145,7 +152,7 @@ function edgeHighlight(topology: PersistentMeshTopology, edge: MeshEdge): THREE.
   const b = persistentVertexAt(topology, edge[1]);
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute([...a, ...b], 3));
-  const material = new THREE.LineBasicMaterial({ color: 0xdce8ff, depthTest: false });
+  const material = new THREE.LineBasicMaterial({ color: 0xff9f43, depthTest: false });
   const highlight = new THREE.Line(geometry, material);
   highlight.renderOrder = 6;
   return highlight;
@@ -166,7 +173,9 @@ export function SceneTopologyLab() {
   const runtimeRef = useRef<Runtime | null>(null);
   const topologyRef = useRef<PersistentMeshTopology | null>(null);
   const selectionModeRef = useRef<SelectionMode>("face");
-  const [history, setHistory] = useState<EditorCommandLog>(() => createEditorCommandLog(createEditorScene()));
+  const [history, setHistory] = useState<EditorCommandLog>(() =>
+    createEditorCommandLog(createEditorScene()),
+  );
   const [selectedNodeId, setSelectedNodeId] = useState("body");
   const [selectionMode, setSelectionMode] = useState<SelectionMode>("face");
   const [selectedFace, setSelectedFace] = useState<number | null>(null);
@@ -193,11 +202,10 @@ export function SceneTopologyLab() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c111a);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
     camera.position.set(3.4, 2.7, 4.2);
     const controls = new OrbitControls(camera, canvas);
@@ -209,11 +217,15 @@ export function SceneTopologyLab() {
     const key = new THREE.DirectionalLight(0xffffff, 3.1);
     key.position.set(4, 6, 5);
     scene.add(key);
-    const grid = new THREE.GridHelper(8, 16, 0x53627a, 0x263243);
+    const grid = viewportGrid(8, 16);
     grid.position.y = -1.1;
     scene.add(grid);
 
-    const material = new THREE.MeshStandardMaterial({ color: 0xaebbc9, roughness: 0.72, metalness: 0.06 });
+    const material = new THREE.MeshStandardMaterial({
+      color: 0xaebbc9,
+      roughness: 0.72,
+      metalness: 0.06,
+    });
 
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
@@ -227,7 +239,8 @@ export function SceneTopologyLab() {
       pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
       const hit = raycaster.intersectObject(adapter.object, true)[0];
-      const semanticFace = hit?.faceIndex == null ? null : adapter.semanticTriangleIndex(hit.faceIndex);
+      const semanticFace =
+        hit?.faceIndex == null ? null : adapter.semanticTriangleIndex(hit.faceIndex);
       if (!hit || semanticFace === null) {
         setSelectedFace(null);
         setSelectedEdge(null);
@@ -338,7 +351,11 @@ export function SceneTopologyLab() {
   const applyInset = () => {
     if (selectedFace === null || !selectedNode) return;
     setHistory((log) =>
-      commitMeshTopology(log, selectedNode.id, { kind: "inset-face", triangleIndex: selectedFace, ratio: insetRatio }),
+      commitMeshTopology(log, selectedNode.id, {
+        kind: "inset-face",
+        triangleIndex: selectedFace,
+        ratio: insetRatio,
+      }),
     );
     clearSelection();
   };
@@ -378,150 +395,158 @@ export function SceneTopologyLab() {
   };
 
   return (
-    <section
-      className={styles.section}
-      aria-labelledby="topology-editor-heading"
+    <div
+      className="grid"
       tabIndex={-1}
-      onPointerDown={(event) => event.currentTarget.focus()}
+      onPointerDown={(event) => event.currentTarget.focus({ preventScroll: true })}
       onKeyDown={handleKeyDown}
     >
-      <div className={styles.heading}>
-        <p className="eyebrow">Topology authoring</p>
-        <h2 id="topology-editor-heading">Select a face or edge, then change only that bounded patch.</h2>
-        <p>
-          Split, inset, and extrude operate on the persistent format-neutral topology and enter the same deterministic undo/redo
-          log as transform and vertex edits. Rendering consumes the same localized chunks without flattening the mesh after each edit.
-        </p>
-      </div>
-
-      <div className={styles.workspace}>
-        <div className={styles.viewport}>
-          <div className={styles.toolbar}>
-            <div className={styles.toolbarGroup}>
-              <select
-                aria-label="Topology mesh"
-                value={selectedNode?.id ?? ""}
-                onChange={(event) => {
-                  setSelectedNodeId(event.target.value);
+      <Lab
+        id="topology-editor-heading"
+        title="Cut into the mesh"
+        description="Pick a face or an edge, then split, inset or extrude it."
+        viewport={
+          <>
+            <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+              <Choice
+                label="Topology selection mode"
+                hideLabel
+                value={selectionMode}
+                options={[
+                  { value: "face", label: "Face select" },
+                  { value: "edge", label: "Edge select" },
+                ]}
+                onChange={(mode) => {
+                  setSelectionMode(mode);
                   clearSelection();
                 }}
-              >
-                {meshNodes.map((node) => (
-                  <option key={node.id} value={node.id}>
-                    {node.name}
-                  </option>
-                ))}
-              </select>
-              <div className={styles.modeRow} aria-label="Topology selection mode">
-                {(["face", "edge"] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    className={`${styles.button} ${selectionMode === mode ? styles.buttonActive : ""}`}
-                    onClick={() => {
-                      setSelectionMode(mode);
-                      clearSelection();
-                    }}
-                    aria-pressed={selectionMode === mode}
-                  >
-                    {mode === "face" ? "Face select" : "Edge select"}
-                  </button>
-                ))}
+              />
+              <div className="flex gap-1.5">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={runUndo}
+                  disabled={!canUndoEditorCommand(history)}
+                >
+                  Undo
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={runRedo}
+                  disabled={!canRedoEditorCommand(history)}
+                >
+                  Redo
+                </Button>
               </div>
             </div>
-            <div className={styles.actionRow}>
-              <button type="button" className={styles.button} onClick={runUndo} disabled={!canUndoEditorCommand(history)}>
-                Undo
-              </button>
-              <button type="button" className={styles.button} onClick={runRedo} disabled={!canRedoEditorCommand(history)}>
-                Redo
-              </button>
-            </div>
-          </div>
-          <canvas
-            ref={canvasRef}
-            className={styles.canvas}
-            tabIndex={0}
-            aria-label="Topology editor viewport. Orbit the mesh and click a face or edge to select it."
-          />
-          <p className={styles.hint}>Drag to orbit, scroll to zoom, then click the mesh in the active selection mode.</p>
-        </div>
-
-        <aside className={styles.panel}>
-          <h3>Bounded operation</h3>
-          <p className={styles.selection}>
-            {selectedFace !== null
-              ? `face ${selectedFace}`
-              : selectedEdge
-                ? `edge ${selectedEdge[0]}:${selectedEdge[1]}`
-                : `no ${selectionMode} selected`}
-          </p>
-
-          {selectionMode === "edge" ? (
-            <button type="button" className={styles.button} onClick={applySplit} disabled={!selectedEdge}>
-              Split selected edge
-            </button>
-          ) : (
-            <>
-              <label className={styles.field}>
-                Inset ratio
-                <input
-                  className={styles.numberInput}
-                  type="number"
+            <canvas
+              ref={canvasRef}
+              className={viewportClass}
+              tabIndex={0}
+              aria-label="Topology editor viewport. Orbit the mesh and click a face or edge to select it."
+            />
+          </>
+        }
+        controls={
+          <>
+            <Pick
+              label="Topology mesh"
+              value={selectedNode?.id ?? ""}
+              onChange={(event) => {
+                setSelectedNodeId(event.target.value);
+                clearSelection();
+              }}
+            >
+              {meshNodes.map((node) => (
+                <option key={node.id} value={node.id}>
+                  {node.name}
+                </option>
+              ))}
+            </Pick>
+            <p role="status" className="text-sm font-medium">
+              {selectedFace !== null
+                ? `Face ${selectedFace} selected`
+                : selectedEdge
+                  ? `Edge ${selectedEdge[0]} to ${selectedEdge[1]} selected`
+                  : `No ${selectionMode} selected`}
+            </p>
+            {selectionMode === "edge" ? (
+              <Button onClick={applySplit} disabled={!selectedEdge}>
+                Split selected edge
+              </Button>
+            ) : (
+              <>
+                <PrecisionRange
+                  label="Inset ratio"
+                  value={insetRatio}
                   min={0.05}
                   max={0.9}
                   step={0.05}
-                  value={insetRatio}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    if (Number.isFinite(value)) setInsetRatio(value);
-                  }}
+                  onChange={setInsetRatio}
                 />
-              </label>
-              <button type="button" className={styles.button} onClick={applyInset} disabled={selectedFace === null}>
-                Inset selected face
-              </button>
-              <label className={styles.field}>
-                Extrude distance
-                <input
-                  className={styles.numberInput}
-                  type="number"
+                <Button variant="outline" onClick={applyInset} disabled={selectedFace === null}>
+                  Inset selected face
+                </Button>
+                <PrecisionRange
+                  label="Extrude distance"
+                  value={extrudeDistance}
                   min={0.001}
                   max={10}
                   step={0.05}
-                  value={extrudeDistance}
-                  onChange={(event) => {
-                    const value = Number(event.target.value);
-                    if (Number.isFinite(value)) setExtrudeDistance(value);
-                  }}
+                  onChange={setExtrudeDistance}
                 />
-              </label>
-              <button type="button" className={styles.button} onClick={applyExtrude} disabled={selectedFace === null}>
-                Extrude selected face
-              </button>
-            </>
-          )}
-
-          <p className={styles.observations}>
-            {latest
-              ? `${latest.operation.kind}: ${latest.observations.createdVertexCount} vertices created, ${latest.observations.affectedTriangleCount} source triangle(s) affected, ${latest.observations.indexValuesWritten / 3} replacement triangle(s) written, ${latest.observations.indexValuesCopied} unchanged index values copied, ${latest.observations.topologyIndexTriangleVisits} adjacency triangle visits (${latest.observations.topologyIndexBuildCount} full build). Structural budget: ${budgetViolations.length === 0 ? "within bound" : budgetViolations.join(", ")}.`
-              : "No topology operation has been committed yet. Structural work observations will appear here after the first edit."}
-          </p>
-
-          {rendererWork && (
-            <p className={styles.observations}>
-              Renderer update: {rendererWork.positionValuesUploaded} position, {rendererWork.normalValuesUploaded} normal and{" "}
-              {rendererWork.indexValuesUploaded} index values uploaded in {rendererWork.uploadRangeCount} ranges;{" "}
-              {rendererWork.fullPreparationCount} full preparations and {rendererWork.bufferReplacementCount} buffer replacements.
-            </p>
-          )}
-
-          <p className={styles.boundary}>
-            <strong>Performance boundary.</strong> Topology mutation, adjacency, rendering, picking, and highlights stay on persistent
-            chunks. Contiguous mesh materialization is reserved for export/validation consumers that actually require it.
-          </p>
-        </aside>
-      </div>
-    </section>
+                <Button variant="outline" onClick={applyExtrude} disabled={selectedFace === null}>
+                  Extrude selected face
+                </Button>
+              </>
+            )}
+            {latest ? (
+              <Facts
+                title="Work done by the last edit"
+                facts={[
+                  { label: "Operation", value: latest.operation.kind },
+                  { label: "Vertices created", value: latest.observations.createdVertexCount },
+                  { label: "Triangles affected", value: latest.observations.affectedTriangleCount },
+                  { label: "Triangles written", value: latest.observations.indexValuesWritten / 3 },
+                  {
+                    label: "Unchanged indices copied",
+                    value: latest.observations.indexValuesCopied,
+                  },
+                  {
+                    label: "Adjacency visits",
+                    value: latest.observations.topologyIndexTriangleVisits,
+                  },
+                  {
+                    label: "Full adjacency builds",
+                    value: latest.observations.topologyIndexBuildCount,
+                  },
+                  {
+                    label: "Structural budget",
+                    value:
+                      budgetViolations.length === 0 ? "within bound" : budgetViolations.join(", "),
+                  },
+                ]}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">No edit yet</p>
+            )}
+            {rendererWork ? (
+              <Facts
+                title="Uploaded to the GPU"
+                facts={[
+                  { label: "Position values", value: rendererWork.positionValuesUploaded },
+                  { label: "Normal values", value: rendererWork.normalValuesUploaded },
+                  { label: "Index values", value: rendererWork.indexValuesUploaded },
+                  { label: "Upload ranges", value: rendererWork.uploadRangeCount },
+                  { label: "Full preparations", value: rendererWork.fullPreparationCount },
+                  { label: "Buffer replacements", value: rendererWork.bufferReplacementCount },
+                ]}
+              />
+            ) : null}
+          </>
+        }
+      />
+    </div>
   );
 }

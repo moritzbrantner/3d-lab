@@ -53,7 +53,9 @@ describe("Rust playback timing evidence", () => {
         expect(Math.max(...elapsed) - Math.min(...elapsed)).toBeLessThan(1e-5);
       }
     }
-    const fixed = partitionFinals(evidence, { ...settings, mode: "clamp" }).map((final) => final.fixedStep);
+    const fixed = partitionFinals(evidence, { ...settings, mode: "clamp" }).map(
+      (final) => final.fixedStep,
+    );
     expect(new Set(fixed).size).toBeGreaterThan(1);
   });
 
@@ -62,7 +64,8 @@ describe("Rust playback timing evidence", () => {
       const series = findCrossFade(evidence, scenario.id, 1.5, "linear");
       scenario.wallSeconds.forEach((wall, frame) => {
         expect(series.weight[frame] === 1).toBe(wall >= 1.5 - 1e-6);
-        if (frame > 0) expect(series.weight[frame]).toBeGreaterThanOrEqual(series.weight[frame - 1]);
+        if (frame > 0)
+          expect(series.weight[frame]).toBeGreaterThanOrEqual(series.weight[frame - 1]);
       });
     }
     const fixed30 = findCrossFade(evidence, "steady-30", 1.5, "linear").fixedStep.weight.at(-1);
@@ -75,7 +78,10 @@ describe("Rust playback timing evidence", () => {
     expect(frame.readouts[0].elapsed).toBe(series.clipTime[frame.frame]);
     expect(frame.presentedAtSeconds).toBeLessThanOrEqual(1);
     const fade = lookupTimingFrame(evidence, { ...settings, view: "crossfade" }, 2);
-    expect(fade.readouts.map((readout) => readout.label)).toEqual(["Transition progress", "Blend weight"]);
+    expect(fade.readouts.map((readout) => readout.label)).toEqual([
+      "Transition progress",
+      "Blend weight",
+    ]);
     const [x, y, z, w] = fade.pose.rotation;
     expect(Math.abs(Math.hypot(x, y, z, w) - 1)).toBeLessThan(1e-5);
   });
@@ -101,7 +107,13 @@ describe("Rust playback timing evidence", () => {
 
   test("does not reimplement clip sampling or clock policy", () => {
     const source = readFileSync(new URL("./playback-timing.ts", import.meta.url), "utf8");
-    for (const forbidden of ["slerp", "rem_euclid", "% duration", "smoothstep(", "requestAnimationFrame"]) {
+    for (const forbidden of [
+      "slerp",
+      "rem_euclid",
+      "% duration",
+      "smoothstep(",
+      "requestAnimationFrame",
+    ]) {
       expect(source.toLowerCase()).not.toContain(forbidden.toLowerCase());
     }
   });

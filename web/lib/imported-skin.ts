@@ -57,20 +57,31 @@ export function adaptSingleSkinnedGltf(gltf: GLTF): ImportedSkinnedModel {
     if ((object as THREE.SkinnedMesh).isSkinnedMesh) sources.push(object as THREE.SkinnedMesh);
   });
   if (sources.length !== 1) {
-    throw new Error(`imported skin adapter requires exactly one SkinnedMesh, found ${sources.length}`);
+    throw new Error(
+      `imported skin adapter requires exactly one SkinnedMesh, found ${sources.length}`,
+    );
   }
 
   const source = sources[0]!;
   const parent = source.parent;
   if (!parent) throw new Error("imported SkinnedMesh must have a parent node");
   if (!source.geometry.index) throw new Error("imported SkinnedMesh must use indexed geometry");
-  if (Array.isArray(source.material)) throw new Error("multi-material imported primitives must be split before skin batching");
+  if (Array.isArray(source.material))
+    throw new Error("multi-material imported primitives must be split before skin batching");
 
   const positions = source.geometry.getAttribute("position");
   const skinIndex = source.geometry.getAttribute("skinIndex");
   const skinWeight = source.geometry.getAttribute("skinWeight");
-  if (!positions || !skinIndex || !skinWeight || skinIndex.itemSize !== 4 || skinWeight.itemSize !== 4) {
-    throw new Error("imported SkinnedMesh requires POSITION, JOINTS_0 and WEIGHTS_0-compatible attributes");
+  if (
+    !positions ||
+    !skinIndex ||
+    !skinWeight ||
+    skinIndex.itemSize !== 4 ||
+    skinWeight.itemSize !== 4
+  ) {
+    throw new Error(
+      "imported SkinnedMesh requires POSITION, JOINTS_0 and WEIGHTS_0-compatible attributes",
+    );
   }
   if (skinIndex.count !== positions.count || skinWeight.count !== positions.count) {
     throw new Error("imported skin attributes must align with positions");
@@ -85,13 +96,19 @@ export function adaptSingleSkinnedGltf(gltf: GLTF): ImportedSkinnedModel {
 
   let batch;
   try {
-    batch = batchWeightedSkin(source.skeleton, [{
-      geometry,
-      material: source.material,
-      matrix: partMatrix,
-      skinIndices: joints,
-      skinWeights: weights,
-    }], parent.matrixWorld);
+    batch = batchWeightedSkin(
+      source.skeleton,
+      [
+        {
+          geometry,
+          material: source.material,
+          matrix: partMatrix,
+          skinIndices: joints,
+          skinWeights: weights,
+        },
+      ],
+      parent.matrixWorld,
+    );
   } finally {
     geometry.dispose();
   }

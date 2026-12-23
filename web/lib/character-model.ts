@@ -2,7 +2,10 @@ import * as THREE from "three";
 import { batchWeightedSkin } from "@moritzbrantner/three-d-renderer/weighted-skin";
 
 function segment(material: THREE.Material, length: number, radius: number, direction: 1 | -1 = -1) {
-  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, Math.max(length - radius * 2, 0.05), 5, 10), material);
+  const mesh = new THREE.Mesh(
+    new THREE.CapsuleGeometry(radius, Math.max(length - radius * 2, 0.05), 5, 10),
+    material,
+  );
   mesh.position.y = direction * length * 0.5;
   return mesh;
 }
@@ -17,9 +20,21 @@ const BLEND_START = 0.58;
 export function buildCharacterModel() {
   const model = new THREE.Group();
   model.position.y = 1.9;
-  const skinMaterial = new THREE.MeshStandardMaterial({ color: 0xb6c6db, roughness: 0.62, metalness: 0.05 });
-  const accentMaterial = new THREE.MeshStandardMaterial({ color: 0x6f8fb7, roughness: 0.5, metalness: 0.08 });
-  const jointMaterial = new THREE.MeshStandardMaterial({ color: 0xf0b969, roughness: 0.38, metalness: 0.12 });
+  const skinMaterial = new THREE.MeshStandardMaterial({
+    color: 0xb6c6db,
+    roughness: 0.62,
+    metalness: 0.05,
+  });
+  const accentMaterial = new THREE.MeshStandardMaterial({
+    color: 0x6f8fb7,
+    roughness: 0.5,
+    metalness: 0.08,
+  });
+  const jointMaterial = new THREE.MeshStandardMaterial({
+    color: 0xf0b969,
+    roughness: 0.38,
+    metalness: 0.12,
+  });
   const materials = [skinMaterial, accentMaterial, jointMaterial];
 
   function bone(name: string, parent?: THREE.Bone, x = 0, y = 0) {
@@ -46,7 +61,10 @@ export function buildCharacterModel() {
   // Only the model knows where blending is semantically appropriate. These
   // rules smooth the distal end of long sections into their child joint.
   const blendTargets = new Map<THREE.Mesh<THREE.BufferGeometry, THREE.Material>, THREE.Bone>();
-  const addBlend = (source: THREE.Mesh<THREE.BufferGeometry, THREE.Material>, target: THREE.Bone) => {
+  const addBlend = (
+    source: THREE.Mesh<THREE.BufferGeometry, THREE.Material>,
+    target: THREE.Bone,
+  ) => {
     blendTargets.set(source, target);
     return source;
   };
@@ -70,7 +88,10 @@ export function buildCharacterModel() {
     head.add(eye);
   }
 
-  for (const [upper, lower] of [[leftUpperArm, leftLowerArm], [rightUpperArm, rightLowerArm]] as const) {
+  for (const [upper, lower] of [
+    [leftUpperArm, leftLowerArm],
+    [rightUpperArm, rightLowerArm],
+  ] as const) {
     const upperSegment = addBlend(segment(skinMaterial, 0.7, 0.13), lower);
     upper.add(upperSegment, joint(jointMaterial, 0.09));
     lower.add(segment(skinMaterial, 0.62, 0.11), joint(jointMaterial, 0.08));
@@ -79,7 +100,10 @@ export function buildCharacterModel() {
     hand.position.y = -0.67;
     lower.add(hand);
   }
-  for (const [upper, lower] of [[leftUpperLeg, leftLowerLeg], [rightUpperLeg, rightLowerLeg]] as const) {
+  for (const [upper, lower] of [
+    [leftUpperLeg, leftLowerLeg],
+    [rightUpperLeg, rightLowerLeg],
+  ] as const) {
     const upperSegment = addBlend(segment(accentMaterial, 0.9, 0.16), lower);
     upper.add(upperSegment, joint(jointMaterial, 0.1));
     lower.add(segment(accentMaterial, 0.84, 0.14), joint(jointMaterial, 0.09));
@@ -90,8 +114,19 @@ export function buildCharacterModel() {
 
   model.add(hips);
   model.updateMatrixWorld(true);
-  const bones = { hips, spine, chest, leftUpperArm, leftLowerArm, rightUpperArm, rightLowerArm,
-    leftUpperLeg, leftLowerLeg, rightUpperLeg, rightLowerLeg };
+  const bones = {
+    hips,
+    spine,
+    chest,
+    leftUpperArm,
+    leftLowerArm,
+    rightUpperArm,
+    rightLowerArm,
+    leftUpperLeg,
+    leftLowerLeg,
+    rightUpperLeg,
+    rightLowerLeg,
+  };
   const jointList: THREE.Bone[] = [];
   const sources: THREE.Mesh<THREE.BufferGeometry, THREE.Material>[] = [];
   model.traverse((object) => {
@@ -115,7 +150,9 @@ export function buildCharacterModel() {
     const skinWeights = new Float32Array(count * 4);
     const target = blendTargets.get(source);
     const targetIndex = target ? indices.get(target) : undefined;
-    const primaryPosition = primary.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverseModel);
+    const primaryPosition = primary
+      .getWorldPosition(new THREE.Vector3())
+      .applyMatrix4(inverseModel);
     const targetPosition = target?.getWorldPosition(new THREE.Vector3()).applyMatrix4(inverseModel);
     const axis = targetPosition?.clone().sub(primaryPosition);
     const inverseAxisLengthSquared = axis ? 1 / axis.lengthSq() : 0;
@@ -140,7 +177,13 @@ export function buildCharacterModel() {
       skinWeights[offset] = 1 - blend;
       skinWeights[offset + 1] = blend;
     }
-    return { geometry: source.geometry, material: source.material, matrix, skinIndices, skinWeights };
+    return {
+      geometry: source.geometry,
+      material: source.material,
+      matrix,
+      skinIndices,
+      skinWeights,
+    };
   });
 
   let batch;
@@ -156,8 +199,16 @@ export function buildCharacterModel() {
   sources.forEach((source) => source.removeFromParent());
   model.add(batch.mesh);
   const skeletonHelper = new THREE.SkeletonHelper(hips);
-  return { model, skeletonHelper, skeleton, mesh: batch.mesh, materials, bones,
-    sourceDraws: batch.sourceDraws, materialDraws: batch.materialDraws,
+  return {
+    model,
+    skeletonHelper,
+    skeleton,
+    mesh: batch.mesh,
+    materials,
+    bones,
+    sourceDraws: batch.sourceDraws,
+    materialDraws: batch.materialDraws,
     blendedVertexCount: batch.multiJointVertices,
-    skinIndexBytesPerVertex: batch.skinIndexBytesPerVertex };
+    skinIndexBytesPerVertex: batch.skinIndexBytesPerVertex,
+  };
 }

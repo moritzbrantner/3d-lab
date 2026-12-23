@@ -79,42 +79,49 @@ export const ANATOMY_STEPS: readonly AnatomyStep[] = [
     id: "scene",
     title: "Scene",
     reference: "scenes[0].nodes → [0]",
-    explanation: "The active scene chooses which root nodes enter the loaded world. It does not contain vertex bytes itself.",
+    explanation:
+      "The active scene chooses which root nodes enter the loaded world. It does not contain vertex bytes itself.",
   },
   {
     id: "node",
     title: "Node",
     reference: "nodes[0].mesh → 0",
-    explanation: "A node places or organizes content and points at a mesh. Transforms belong here; geometry does not.",
+    explanation:
+      "A node places or organizes content and points at a mesh. Transforms belong here; geometry does not.",
   },
   {
     id: "mesh",
     title: "Mesh",
     reference: "meshes[0].primitives[0]",
-    explanation: "A glTF mesh is a named collection of primitives. One mesh can therefore use several materials or draw modes.",
+    explanation:
+      "A glTF mesh is a named collection of primitives. One mesh can therefore use several materials or draw modes.",
   },
   {
     id: "primitive",
     title: "Primitive",
     reference: "POSITION: 0 · NORMAL: 1 · indices: 2 · material: 0",
-    explanation: "The primitive is the draw-shaped record: it connects semantic attributes, an index accessor, and a material.",
+    explanation:
+      "The primitive is the draw-shaped record: it connects semantic attributes, an index accessor, and a material.",
   },
   {
     id: "accessors",
     title: "Accessors",
     reference: "accessors → bufferViews",
-    explanation: "Accessors say how typed values should be interpreted—component type, vector shape, and element count—without owning the bytes.",
+    explanation:
+      "Accessors say how typed values should be interpreted—component type, vector shape, and element count—without owning the bytes.",
   },
   {
     id: "buffer",
     title: "Buffer views + buffer",
     reference: "bufferViews → buffers[0] (78 bytes)",
-    explanation: "Buffer views carve contiguous byte ranges out of a buffer. The buffer is storage; meaning comes from the accessor and primitive above it.",
+    explanation:
+      "Buffer views carve contiguous byte ranges out of a buffer. The buffer is storage; meaning comes from the accessor and primitive above it.",
   },
   {
     id: "material",
     title: "Material",
     reference: "materials[0].pbrMetallicRoughness",
-    explanation: "The material supplies surface intent separately from geometry: base color plus metallic and roughness factors in this minimal PBR example.",
+    explanation:
+      "The material supplies surface intent separately from geometry: base color plus metallic and roughness factors in this minimal PBR example.",
   },
 ];

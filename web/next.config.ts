@@ -13,10 +13,13 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.join(__dirname, ".."),
     resolveAlias: {
+      // One copy of three for the app and the renderer.
+      three: "./node_modules/three/build/three.module.js",
       // Alias targets are relative to the Next app directory, not root above.
       "@moritzbrantner/three-d-renderer/rigid-skin": "../packages/renderer/rigid-skin.js",
       "@moritzbrantner/three-d-renderer/weighted-skin": "../packages/renderer/weighted-skin.js",
-      "@moritzbrantner/three-d-renderer/inspection-character": "../packages/renderer/inspection-character.js",
+      "@moritzbrantner/three-d-renderer/inspection-character":
+        "../packages/renderer/inspection-character.js",
     },
   },
   images: {

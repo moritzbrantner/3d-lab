@@ -3,6 +3,7 @@
 import { PrecisionRange } from "./PrecisionRange";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import * as THREE from "three";
+import { viewportGrid } from "@/lib/three-resources";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import {
   buildTeachingSkinningReadout,
@@ -32,7 +33,10 @@ import {
   type WeightMode,
 } from "@/lib/skeletal-animation-inspection";
 import { InspectPlaybackControls, SkeletalInspector } from "./skeletal-animation-inspector";
-import styles from "./skeletal-animation-lab.module.css";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
+import { Surface, SurfaceContent, SurfaceHeader, SurfaceTitle } from "@moritzbrantner/ui/shell";
+import { cn } from "@moritzbrantner/ui/lib/cn";
+import { Choice, Facts, Note, viewportClass } from "./lab";
 
 type TopicId = "skeleton" | "bind-pose" | "weights" | "pipeline" | "assembly" | "inspect";
 
@@ -62,7 +66,6 @@ type RigRuntime = {
 
 type Topic = {
   id: TopicId;
-  number: string;
   title: string;
   summary: string;
   explanation: string;
@@ -85,10 +88,15 @@ const DEFAULT_STATE: LabState = {
   loop: true,
 };
 
+const CONTRIBUTIONS = [
+  { label: "Root joint only", color: "#e06a62" },
+  { label: "Middle joint only", color: "#69b87a" },
+  { label: "Weighted result", color: "#3b82f6" },
+];
+
 const TOPICS: readonly Topic[] = [
   {
     id: "skeleton",
-    number: "01",
     title: "Skeleton = transform hierarchy",
     summary: "Bones are ordinary transforms arranged as parent and child joints.",
     explanation:
@@ -99,9 +107,9 @@ const TOPICS: readonly Topic[] = [
   },
   {
     id: "bind-pose",
-    number: "02",
     title: "Bind pose & inverse bind matrices",
-    summary: "The rig needs a remembered reference pose so animation is applied relative to the authored mesh.",
+    summary:
+      "The rig needs a remembered reference pose so animation is applied relative to the authored mesh.",
     explanation:
       "The bind pose is the pose in which the mesh was attached to the skeleton. For every joint, an inverse bind matrix maps a bind-space vertex into that joint's reference space. Multiplying the animated joint world matrix by the inverse bind matrix gives the joint's skin matrix. In the untouched bind pose, those two transforms cancel and the mesh stays where it was authored.",
     notice:
@@ -110,7 +118,6 @@ const TOPICS: readonly Topic[] = [
   },
   {
     id: "weights",
-    number: "03",
     title: "Linear blend skinning",
     summary: "Each vertex blends several joint-transformed positions using normalized weights.",
     explanation:
@@ -121,7 +128,6 @@ const TOPICS: readonly Topic[] = [
   },
   {
     id: "pipeline",
-    number: "04",
     title: "What happens every animation frame",
     summary: "A clip does not deform vertices directly; it updates local joint transforms first.",
     explanation:
@@ -132,9 +138,9 @@ const TOPICS: readonly Topic[] = [
   },
   {
     id: "assembly",
-    number: "05",
     title: "How an animated model fits together",
-    summary: "A model file connects mesh data, skin data, scene nodes, and animation tracks by references.",
+    summary:
+      "A model file connects mesh data, skin data, scene nodes, and animation tracks by references.",
     explanation:
       "In glTF, the mesh primitive owns geometry and skin attributes; a node instantiates that mesh and references a skin; the skin lists joint nodes and inverse bind matrices; animations target node TRS properties. The renderer resolves those references into the same runtime pipeline shown in the previous lessons.",
     notice:
@@ -143,9 +149,9 @@ const TOPICS: readonly Topic[] = [
   },
   {
     id: "inspect",
-    number: "06",
     title: "Inspect rig, clip & weights",
-    summary: "Pick joints and vertices in the viewport; read exact transforms, clip timing and skin weights.",
+    summary:
+      "Pick joints and vertices in the viewport; read exact transforms, clip timing and skin weights.",
     explanation: "",
     notice: "",
     formula: "",
@@ -153,10 +159,16 @@ const TOPICS: readonly Topic[] = [
 ] as const;
 
 function isClipDriven(topic: TopicId, assembly: ModelAssemblyId): boolean {
-  return topic === "pipeline" || topic === "inspect" || (topic === "assembly" && assembly === "clip");
+  return (
+    topic === "pipeline" || topic === "inspect" || (topic === "assembly" && assembly === "clip")
+  );
 }
 
-function setAttributeTuple(attribute: THREE.BufferAttribute, index: number, values: readonly number[]) {
+function setAttributeTuple(
+  attribute: THREE.BufferAttribute,
+  index: number,
+  values: readonly number[],
+) {
   values.forEach((value, component) => attribute.setComponent(index, component, value));
 }
 
@@ -226,45 +238,83 @@ function createRig(initial: LabState): RigRuntime {
     new THREE.Vector3(0, 0, -0.02),
     new THREE.Vector3(0, 1.5, -0.02),
   ]);
-  const bindMaterial = new THREE.LineDashedMaterial({ dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: 0.7 });
+  const bindMaterial = new THREE.LineDashedMaterial({
+    dashSize: 0.12,
+    gapSize: 0.08,
+    transparent: true,
+    opacity: 0.7,
+  });
   const bindGhost = new THREE.LineSegments(bindGeometry, bindMaterial);
   bindGhost.computeLineDistances();
   root.add(bindGhost);
 
   const markerGeometry = new THREE.SphereGeometry(0.085, 18, 12);
-  const rootMarker = new THREE.Mesh(markerGeometry, new THREE.MeshBasicMaterial({ color: 0xe06a62 }));
-  const middleMarker = new THREE.Mesh(markerGeometry, new THREE.MeshBasicMaterial({ color: 0x69b87a }));
-  const blendMarker = new THREE.Mesh(markerGeometry, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+  const rootMarker = new THREE.Mesh(
+    markerGeometry,
+    new THREE.MeshBasicMaterial({ color: 0xe06a62 }),
+  );
+  const middleMarker = new THREE.Mesh(
+    markerGeometry,
+    new THREE.MeshBasicMaterial({ color: 0x69b87a }),
+  );
+  const blendMarker = new THREE.Mesh(
+    markerGeometry,
+    new THREE.MeshBasicMaterial({ color: 0x3b82f6 }),
+  );
   root.add(rootMarker, middleMarker, blendMarker);
 
   // Inspection overlays live in the scene: joint handles, the selected bone and vertex handles.
   const jointGeometry = new THREE.SphereGeometry(0.07, 16, 10);
   const jointHandles = bones.map((_, joint) => {
-    const handle = new THREE.Mesh(jointGeometry, new THREE.MeshBasicMaterial({
-      color: new THREE.Color(jointCssColor(joint)), depthTest: false, transparent: true,
-    }));
+    const handle = new THREE.Mesh(
+      jointGeometry,
+      new THREE.MeshBasicMaterial({
+        color: new THREE.Color(jointCssColor(joint)),
+        depthTest: false,
+        transparent: true,
+      }),
+    );
     handle.renderOrder = 10;
     handle.name = `joint-handle-${joint}`;
     root.add(handle);
     return handle;
   });
-  const highlightMaterial = new THREE.MeshBasicMaterial({ color: 0xffc247, depthTest: false, transparent: true, opacity: 0.95 });
+  const highlightMaterial = new THREE.MeshBasicMaterial({
+    color: 0xffc247,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.95,
+  });
   const boneGeometry = new THREE.CylinderGeometry(0.045, 0.045, 1, 12);
   const boneHighlight = new THREE.Mesh(boneGeometry, highlightMaterial);
   boneHighlight.renderOrder = 9;
-  const selectionRing = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 10, 32), highlightMaterial);
+  const selectionRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.15, 0.022, 10, 32),
+    highlightMaterial,
+  );
   selectionRing.renderOrder = 11;
   root.add(boneHighlight, selectionRing);
   const vertexPointGeometry = new THREE.BufferGeometry();
-  vertexPointGeometry.setAttribute("position", new THREE.Float32BufferAttribute(new Array(vertices.length * 3).fill(0), 3));
+  vertexPointGeometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(new Array(vertices.length * 3).fill(0), 3),
+  );
   const vertexPointMaterial = new THREE.PointsMaterial({
-    color: 0xffffff, size: 7, sizeAttenuation: false, depthTest: false, transparent: true, opacity: 0.85,
+    color: 0xffffff,
+    size: 7,
+    sizeAttenuation: false,
+    depthTest: false,
+    transparent: true,
+    opacity: 0.85,
   });
   const vertexPoints = new THREE.Points(vertexPointGeometry, vertexPointMaterial);
   vertexPoints.renderOrder = 8;
   vertexPoints.frustumCulled = false;
   const selectedVertexMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false });
-  const selectedVertexMarker = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), selectedVertexMaterial);
+  const selectedVertexMarker = new THREE.Mesh(
+    new THREE.SphereGeometry(0.06, 14, 10),
+    selectedVertexMaterial,
+  );
   selectedVertexMarker.renderOrder = 12;
   root.add(vertexPoints, selectedVertexMarker);
   const skinnedVertexPosition = new THREE.Vector3();
@@ -272,7 +322,8 @@ function createRig(initial: LabState): RigRuntime {
     mesh.getVertexPosition(index, target);
     return mesh.localToWorld(target);
   };
-  const jointWorld = (joint: number, target: THREE.Vector3) => bones[joint].getWorldPosition(target);
+  const jointWorld = (joint: number, target: THREE.Vector3) =>
+    bones[joint].getWorldPosition(target);
 
   const selectedWeightAttribute = geometry.getAttribute("skinWeight") as THREE.BufferAttribute;
   const colorAttribute = geometry.getAttribute("color") as THREE.BufferAttribute;
@@ -281,7 +332,12 @@ function createRig(initial: LabState): RigRuntime {
     const mode = topic === "inspect" ? state.weightMode : "joints";
     teachingVertices(state.middleWeight).forEach((vertex) => {
       const color = vertexWeightColor(mode, vertex, state.selectedJoint);
-      setAttributeTuple(selectedWeightAttribute, vertex.index, [vertex.weights[0], vertex.weights[1], 0, 0]);
+      setAttributeTuple(selectedWeightAttribute, vertex.index, [
+        vertex.weights[0],
+        vertex.weights[1],
+        0,
+        0,
+      ]);
       setAttributeTuple(colorAttribute, vertex.index, color);
     });
     selectedWeightAttribute.needsUpdate = true;
@@ -306,7 +362,16 @@ function createRig(initial: LabState): RigRuntime {
 
     bindGhost.visible = topic === "bind-pose";
     helper.visible = topic !== "assembly" || state.assembly !== "mesh";
-    material.opacity = topic === "inspect" ? 0.55 : topic === "skeleton" ? 0.24 : topic === "bind-pose" ? 0.58 : topic === "assembly" && state.assembly !== "mesh" ? 0.42 : 0.9;
+    material.opacity =
+      topic === "inspect"
+        ? 0.55
+        : topic === "skeleton"
+          ? 0.24
+          : topic === "bind-pose"
+            ? 0.58
+            : topic === "assembly" && state.assembly !== "mesh"
+              ? 0.42
+              : 0.9;
     material.wireframe = topic === "assembly" && state.assembly === "mesh";
 
     const readout = buildTeachingSkinningReadout(pose, state.middleWeight);
@@ -323,7 +388,9 @@ function createRig(initial: LabState): RigRuntime {
       jointWorld(joint, handle.position);
       const selected = joint === state.selectedJoint;
       handle.scale.setScalar(selected ? 1.5 : 1);
-      (handle.material as THREE.MeshBasicMaterial).color.set(selected ? 0xffc247 : jointCssColor(joint));
+      (handle.material as THREE.MeshBasicMaterial).color.set(
+        selected ? 0xffc247 : jointCssColor(joint),
+      );
     });
     selectionRing.visible = inspecting;
     selectionRing.position.copy(jointHandles[state.selectedJoint].position);
@@ -341,7 +408,12 @@ function createRig(initial: LabState): RigRuntime {
       const pointAttribute = vertexPointGeometry.getAttribute("position") as THREE.BufferAttribute;
       vertices.forEach((vertex) => {
         vertexWorld(vertex.index, skinnedVertexPosition);
-        pointAttribute.setXYZ(vertex.index, skinnedVertexPosition.x, skinnedVertexPosition.y, skinnedVertexPosition.z);
+        pointAttribute.setXYZ(
+          vertex.index,
+          skinnedVertexPosition.x,
+          skinnedVertexPosition.y,
+          skinnedVertexPosition.z,
+        );
       });
       pointAttribute.needsUpdate = true;
       vertexWorld(state.selectedVertex, selectedVertexMarker.position);
@@ -355,8 +427,16 @@ function createRig(initial: LabState): RigRuntime {
       return { x: ((projected.x + 1) / 2) * width, y: ((1 - projected.y) / 2) * height };
     };
     return [
-      ...bones.map((_, joint) => ({ kind: "joint" as const, id: joint, ...project(jointWorld(joint, from)) })),
-      ...vertices.map((vertex) => ({ kind: "vertex" as const, id: vertex.index, ...project(vertexWorld(vertex.index, to)) })),
+      ...bones.map((_, joint) => ({
+        kind: "joint" as const,
+        id: joint,
+        ...project(jointWorld(joint, from)),
+      })),
+      ...vertices.map((vertex) => ({
+        kind: "vertex" as const,
+        id: vertex.index,
+        ...project(vertexWorld(vertex.index, to)),
+      })),
     ];
   };
 
@@ -392,7 +472,6 @@ function createRig(initial: LabState): RigRuntime {
   };
 }
 
-
 function formatPoint(point: readonly [number, number, number]): string {
   return `(${point.map((value) => value.toFixed(2)).join(", ")})`;
 }
@@ -410,7 +489,9 @@ export function SkeletalAnimationLab() {
 
   const stepFrame = (direction: number) => {
     if (state.playing) return;
-    scrubClip(Math.round((clockRef.current.time * TEACHING_CLIP_FPS) + direction) / TEACHING_CLIP_FPS);
+    scrubClip(
+      Math.round(clockRef.current.time * TEACHING_CLIP_FPS + direction) / TEACHING_CLIP_FPS,
+    );
   };
   const onViewportKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (topicId !== "inspect") return;
@@ -425,18 +506,21 @@ export function SkeletalAnimationLab() {
 
   const topic = useMemo(() => TOPICS.find((entry) => entry.id === topicId) ?? TOPICS[0], [topicId]);
   const currentPose: TeachingPose = useMemo(
-    () => (isClipDriven(topicId, state.assembly)
-      ? sampleTeachingPose(state.time)
-      : { shoulder: state.shoulder, elbow: state.elbow, wrist: state.wrist }),
+    () =>
+      isClipDriven(topicId, state.assembly)
+        ? sampleTeachingPose(state.time)
+        : { shoulder: state.shoulder, elbow: state.elbow, wrist: state.wrist },
     [state.assembly, state.elbow, state.shoulder, state.time, state.wrist, topicId],
   );
   const readout = useMemo(
     () => buildTeachingSkinningReadout(currentPose, state.middleWeight),
     [currentPose, state.middleWeight],
   );
-  const selectedAssembly = MODEL_ASSEMBLY.find((part) => part.id === state.assembly) ?? MODEL_ASSEMBLY[0];
+  const selectedAssembly =
+    MODEL_ASSEMBLY.find((part) => part.id === state.assembly) ?? MODEL_ASSEMBLY[0];
 
-  const patchState = (patch: Partial<LabState>) => setState((current) => ({ ...current, ...patch }));
+  const patchState = (patch: Partial<LabState>) =>
+    setState((current) => ({ ...current, ...patch }));
   const scrubClip = (time: number) => {
     setClipClockTime(clockRef.current, time);
     patchState({ time: clockRef.current.time });
@@ -475,9 +559,8 @@ export function SkeletalAnimationLab() {
     if (!viewport) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c111a);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     viewport.appendChild(renderer.domElement);
 
@@ -492,7 +575,7 @@ export function SkeletalAnimationLab() {
     light.position.set(3, 4, 3);
     scene.add(light);
 
-    const grid = new THREE.GridHelper(7, 14);
+    const grid = viewportGrid(7, 14);
     grid.position.y = -1.75;
     scene.add(grid);
 
@@ -518,7 +601,11 @@ export function SkeletalAnimationLab() {
       if (playingRef.current) {
         const clock = clockRef.current;
         const { range, loop } = stateRef.current;
-        const publish = advanceClipClock(clock, previousFrame === null ? 0 : (now - previousFrame) / 1000, { range, loop });
+        const publish = advanceClipClock(
+          clock,
+          previousFrame === null ? 0 : (now - previousFrame) / 1000,
+          { range, loop },
+        );
         previousFrame = now;
         runtime.update({ ...stateRef.current, time: clock.time }, topicRef.current);
         if (clock.finished) {
@@ -536,8 +623,16 @@ export function SkeletalAnimationLab() {
       if (topicRef.current === "inspect") {
         // Pickable screen positions let browser evidence click real joints; written only when they change.
         const points = runtime.screenPoints(camera, viewport.clientWidth, viewport.clientHeight);
-        const encoded = JSON.stringify(points.map((point) => [point.kind[0], point.id, Math.round(point.x), Math.round(point.y)]));
-        if (renderer.domElement.dataset.pickPoints !== encoded) renderer.domElement.dataset.pickPoints = encoded;
+        const encoded = JSON.stringify(
+          points.map((point) => [
+            point.kind[0],
+            point.id,
+            Math.round(point.x),
+            Math.round(point.y),
+          ]),
+        );
+        if (renderer.domElement.dataset.pickPoints !== encoded)
+          renderer.domElement.dataset.pickPoints = encoded;
       }
       renderer.render(scene, camera);
       frame = requestAnimationFrame(render);
@@ -553,16 +648,23 @@ export function SkeletalAnimationLab() {
     const onPointerUp = (event: PointerEvent) => {
       const start = pressed;
       pressed = null;
-      if (!start || topicRef.current !== "inspect" || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) return;
+      if (
+        !start ||
+        topicRef.current !== "inspect" ||
+        Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5
+      )
+        return;
       const rect = canvas.getBoundingClientRect();
-      const hit = pickNearestScreenPoint(
-        runtime.screenPoints(camera, rect.width, rect.height),
-        { x: event.clientX - rect.left, y: event.clientY - rect.top },
-      );
+      const hit = pickNearestScreenPoint(runtime.screenPoints(camera, rect.width, rect.height), {
+        x: event.clientX - rect.left,
+        y: event.clientY - rect.top,
+      });
       if (!hit) return;
-      setState((current) => hit.kind === "joint"
-        ? { ...current, selectedJoint: hit.id }
-        : { ...current, selectedVertex: hit.id });
+      setState((current) =>
+        hit.kind === "joint"
+          ? { ...current, selectedJoint: hit.id }
+          : { ...current, selectedVertex: hit.id },
+      );
     };
     canvas.addEventListener("pointerdown", onPointerDown);
     canvas.addEventListener("pointerup", onPointerUp);
@@ -581,201 +683,233 @@ export function SkeletalAnimationLab() {
   }, []);
 
   return (
-    <section className={styles.lab} aria-label="Skeletal animation deep dive">
-      <nav className={styles.topicNav} aria-label="Skeletal animation lessons">
-        {TOPICS.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            className={entry.id === topicId ? styles.topicActive : styles.topicButton}
-            onClick={() => setTopicId(entry.id)}
-          >
-            <span>{entry.number}</span>
-            <strong>{entry.title}</strong>
-          </button>
-        ))}
-      </nav>
+    <Surface aria-label="Skeletal animation deep dive" className="grid gap-4">
+      <SurfaceHeader>
+        <SurfaceTitle>How skinning works, on three joints</SurfaceTitle>
+      </SurfaceHeader>
+      <SurfaceContent className="grid grid-cols-1 gap-5">
+        <nav aria-label="Skeletal animation lessons" className="flex flex-wrap gap-1.5">
+          {TOPICS.map((entry) => (
+            <Button
+              key={entry.id}
+              size="sm"
+              variant={entry.id === topicId ? "default" : "outline"}
+              aria-pressed={entry.id === topicId}
+              onClick={() => setTopicId(entry.id)}
+            >
+              {entry.title}
+            </Button>
+          ))}
+        </nav>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
+          <div className="grid min-w-0 content-start gap-4">
+            <p className="text-sm text-muted-foreground">{topic.summary}</p>
+            <div
+              ref={viewportRef}
+              className={cn(viewportClass, "[&_canvas]:size-full")}
+              aria-label={`Interactive 3D view for ${topic.title}`}
+              role="group"
+              tabIndex={topicId === "inspect" ? 0 : undefined}
+              aria-describedby={topicId === "inspect" ? "inspect-viewport-hint" : undefined}
+              data-selected-joint={topicId === "inspect" ? state.selectedJoint : undefined}
+              onKeyDown={onViewportKeyDown}
+            />
+            {topicId === "inspect" && (
+              <>
+                <p id="inspect-viewport-hint" className="sr-only">
+                  Click a joint or vertex to select it, drag to orbit. With the viewport focused,
+                  Space plays or pauses, comma and period step one frame.
+                </p>
+                <InspectPlaybackControls
+                  time={state.time}
+                  playing={state.playing}
+                  loop={state.loop}
+                  range={state.range}
+                  onToggle={togglePlaying}
+                  onScrub={scrubClip}
+                  onLoop={(loop) => patchState({ loop })}
+                  onRange={(range) => patchState({ range })}
+                />
+              </>
+            )}
 
-      <div className={styles.workspace}>
-        <div className={styles.viewportPanel}>
-          <div className={styles.heading}>
-            <div>
-              <p className="eyebrow">{topic.number} / skeletal animation</p>
-              <h2>{topic.title}</h2>
-            </div>
-            <p>{topic.summary}</p>
-          </div>
-          <div ref={viewportRef} className={styles.viewport} aria-label={`Interactive 3D view for ${topic.title}`}
-            role="group" tabIndex={topicId === "inspect" ? 0 : undefined}
-            aria-describedby={topicId === "inspect" ? "inspect-viewport-hint" : undefined}
-            data-selected-joint={topicId === "inspect" ? state.selectedJoint : undefined}
-            onKeyDown={onViewportKeyDown} />
-          {topicId === "inspect" && (
-            <>
-              <p id="inspect-viewport-hint" className={styles.hint}>
-                Click a joint or vertex to select it, drag to orbit. With the viewport focused: Space plays or pauses, comma and period step one frame.
-              </p>
-              <InspectPlaybackControls time={state.time} playing={state.playing} loop={state.loop} range={state.range}
-                onToggle={togglePlaying} onScrub={scrubClip}
-                onLoop={(loop) => patchState({ loop })}
-                onRange={(range) => patchState({ range })} />
-            </>
-          )}
-
-          {(topicId === "skeleton" || topicId === "bind-pose" || topicId === "weights") && (
-            <div className={styles.controls} aria-label="Joint pose controls">
-              <PrecisionRange label="Shoulder" value={state.shoulder} min={-70} max={70} unit="°"
-                onChange={(shoulder) => patchState({ shoulder })} />
-              <PrecisionRange label="Elbow" value={state.elbow} min={-90} max={90} unit="°"
-                onChange={(elbow) => patchState({ elbow })} />
-              <PrecisionRange label="Wrist" value={state.wrist} min={-90} max={90} unit="°"
-                onChange={(wrist) => patchState({ wrist })} />
-            </div>
-          )}
-
-          {topicId === "weights" && (
-            <div className={styles.weightControl}>
-              <PrecisionRange label="Selected vertex: middle-joint weight"
-                value={state.middleWeight * 100} min={0} max={100} step={1} unit="%"
-                onChange={(percent) => patchState({ middleWeight: percent / 100 })} />
-              <div className={styles.legend} aria-label="Skinning contribution markers">
-                <span><i className={styles.rootDot} /> root-only result</span>
-                <span><i className={styles.middleDot} /> middle-only result</span>
-                <span><i className={styles.blendDot} /> weighted result</span>
+            {(topicId === "skeleton" || topicId === "bind-pose" || topicId === "weights") && (
+              <div
+                role="group"
+                aria-label="Joint pose controls"
+                className="grid gap-5 sm:grid-cols-3"
+              >
+                <PrecisionRange
+                  label="Shoulder"
+                  value={state.shoulder}
+                  min={-70}
+                  max={70}
+                  unit="°"
+                  onChange={(shoulder) => patchState({ shoulder })}
+                />
+                <PrecisionRange
+                  label="Elbow"
+                  value={state.elbow}
+                  min={-90}
+                  max={90}
+                  unit="°"
+                  onChange={(elbow) => patchState({ elbow })}
+                />
+                <PrecisionRange
+                  label="Wrist"
+                  value={state.wrist}
+                  min={-90}
+                  max={90}
+                  unit="°"
+                  onChange={(wrist) => patchState({ wrist })}
+                />
               </div>
-            </div>
-          )}
+            )}
 
-          {topicId === "pipeline" && (
-            <>
-              <div className={styles.playbackControls}>
-                <PrecisionRange label="Clip time" value={state.time} min={0}
-                  max={TEACHING_CLIP_DURATION} step={0.01} unit="s" disabled={state.playing}
-                  onChange={scrubClip} />
-                <button type="button" onClick={togglePlaying}>
+            {topicId === "weights" && (
+              <>
+                <PrecisionRange
+                  label="Selected vertex: middle-joint weight"
+                  value={state.middleWeight * 100}
+                  min={0}
+                  max={100}
+                  step={1}
+                  unit="%"
+                  onChange={(percent) => patchState({ middleWeight: percent / 100 })}
+                />
+                <ul
+                  aria-label="Skinning contribution markers"
+                  className="flex flex-wrap gap-x-6 gap-y-1 text-sm"
+                >
+                  {CONTRIBUTIONS.map(({ label, color }) => (
+                    <li key={label} className="flex items-center gap-2">
+                      <i
+                        aria-hidden="true"
+                        className="size-3 rounded-full"
+                        style={{ background: color }}
+                      />
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {(topicId === "pipeline" || (topicId === "assembly" && state.assembly === "clip")) && (
+              <div className="flex flex-wrap items-center gap-5">
+                <Button onClick={togglePlaying}>
                   {state.playing ? "Pause clip" : "Play clip"}
-                </button>
+                </Button>
+                <PrecisionRange
+                  className="min-w-56 flex-1"
+                  label={topicId === "pipeline" ? "Clip time" : "Animation time"}
+                  value={state.time}
+                  min={0}
+                  max={TEACHING_CLIP_DURATION}
+                  step={0.01}
+                  unit="s"
+                  disabled={state.playing}
+                  onChange={scrubClip}
+                />
               </div>
-              <div className={styles.pipeline} aria-label="Per-frame animation pipeline">
-                <div><span>1</span><strong>Sample clip</strong><small>{state.time.toFixed(2)} s</small></div>
-                <div><span>2</span><strong>Local TRS</strong><small>S {currentPose.shoulder.toFixed(0)}° · E {currentPose.elbow.toFixed(0)}°</small></div>
-                <div><span>3</span><strong>World joints</strong><small>parent × local</small></div>
-                <div><span>4</span><strong>Skin palette</strong><small>3 matrices</small></div>
-                <div><span>5</span><strong>Vertex shader</strong><small>JOINTS + WEIGHTS</small></div>
-              </div>
-            </>
-          )}
+            )}
 
-          {topicId === "assembly" && (
-            <>
-              <div className={styles.assemblyGraph} aria-label="glTF animated model parts">
-                {MODEL_ASSEMBLY.map((part) => (
-                  <button
-                    key={part.id}
-                    type="button"
-                    className={part.id === state.assembly ? styles.assemblyActive : styles.assemblyPart}
-                    onClick={() => patchState({ assembly: part.id })}
-                  >
-                    <strong>{part.label}</strong>
-                    <span>{part.detail}</span>
-                  </button>
+            {topicId === "pipeline" && (
+              <ol aria-label="Per-frame animation pipeline" className="grid gap-2 sm:grid-cols-5">
+                {[
+                  ["Sample clip", `${state.time.toFixed(2)} s`],
+                  [
+                    "Local transforms",
+                    `${currentPose.shoulder.toFixed(0)}°, ${currentPose.elbow.toFixed(0)}°`,
+                  ],
+                  ["World joints", "parent × local"],
+                  ["Skin palette", "3 matrices"],
+                  ["Vertex shader", "joints and weights"],
+                ].map(([title, detail]) => (
+                  <li key={title} className="grid gap-1 rounded-md border border-border p-3">
+                    <span className="text-sm font-medium">{title}</span>
+                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                      {detail}
+                    </span>
+                  </li>
                 ))}
-              </div>
-              {state.assembly === "clip" && (
-                <div className={styles.playbackControls}>
-                  <PrecisionRange label="Animation time" value={state.time} min={0}
-                    max={TEACHING_CLIP_DURATION} step={0.01} unit="s" disabled={state.playing}
-                    onChange={scrubClip} />
-                  <button type="button" onClick={togglePlaying}>
-                    {state.playing ? "Pause" : "Play"}
-                  </button>
-                </div>
-              )}
-            </>
-          )}
+              </ol>
+            )}
+
+            {topicId === "assembly" && (
+              <Choice
+                label="Model part"
+                value={state.assembly}
+                options={MODEL_ASSEMBLY.map((part) => ({ value: part.id, label: part.label }))}
+                onChange={(assembly) => patchState({ assembly })}
+              />
+            )}
+          </div>
+
+          <aside
+            aria-label={topicId === "inspect" ? "Inspector" : "Lesson notes"}
+            className="grid min-w-0 content-start gap-5"
+          >
+            {topicId === "inspect" ? (
+              <SkeletalInspector
+                pose={currentPose}
+                time={state.time}
+                loop={state.loop}
+                range={state.range}
+                selectedJoint={state.selectedJoint}
+                selectedVertex={state.selectedVertex}
+                weightMode={state.weightMode}
+                middleWeight={state.middleWeight}
+                onSelectJoint={(selectedJoint) => patchState({ selectedJoint })}
+                onSelectVertex={(selectedVertex) => patchState({ selectedVertex })}
+                onWeightMode={(weightMode) => patchState({ weightMode })}
+                onMiddleWeight={(middleWeight) => patchState({ middleWeight })}
+              />
+            ) : (
+              <>
+                <p className="text-sm leading-6">{topic.explanation}</p>
+                <code className="rounded-md bg-muted px-3 py-2 font-mono text-xs leading-5">
+                  {topic.formula}
+                </code>
+                <Note title="Try this">
+                  <p>{topic.notice}</p>
+                </Note>
+                {topicId === "skeleton" && (
+                  <Facts
+                    title="Current pose"
+                    facts={[
+                      { label: "Shoulder, local", value: `${currentPose.shoulder.toFixed(0)}°` },
+                      { label: "Elbow, local", value: `${currentPose.elbow.toFixed(0)}°` },
+                      { label: "Wrist origin, world", value: formatPoint(readout.jointOrigins[2]) },
+                    ]}
+                  />
+                )}
+                {topicId === "weights" && (
+                  <Facts
+                    title="Selected vertex"
+                    facts={[
+                      { label: "Bind position", value: formatPoint(readout.bindPoint) },
+                      { label: "Root weight", value: `${(readout.weights[0] * 100).toFixed(0)}%` },
+                      {
+                        label: "Middle weight",
+                        value: `${(readout.weights[1] * 100).toFixed(0)}%`,
+                      },
+                      { label: "Root result", value: formatPoint(readout.rootContribution) },
+                      { label: "Middle result", value: formatPoint(readout.middleContribution) },
+                      { label: "Blended result", value: formatPoint(readout.blendedPoint) },
+                    ]}
+                  />
+                )}
+                {topicId === "assembly" && (
+                  <Note title={selectedAssembly.label}>
+                    <p>{selectedAssembly.detail}</p>
+                  </Note>
+                )}
+              </>
+            )}
+          </aside>
         </div>
-
-        <aside className={styles.copy} aria-label={topicId === "inspect" ? "Inspector" : "Lesson notes"}>
-          {topicId === "inspect" ? (
-            <SkeletalInspector pose={currentPose} time={state.time} loop={state.loop} range={state.range}
-              selectedJoint={state.selectedJoint} selectedVertex={state.selectedVertex}
-              weightMode={state.weightMode} middleWeight={state.middleWeight}
-              onSelectJoint={(selectedJoint) => patchState({ selectedJoint })}
-              onSelectVertex={(selectedVertex) => patchState({ selectedVertex })}
-              onWeightMode={(weightMode) => patchState({ weightMode })}
-              onMiddleWeight={(middleWeight) => patchState({ middleWeight })} />
-          ) : (<>
-          <section>
-            <p className="eyebrow">Concept</p>
-            <p className={styles.explanation}>{topic.explanation}</p>
-          </section>
-          <section className={styles.formula}>
-            <span>Core relation</span>
-            <code>{topic.formula}</code>
-          </section>
-          <section className={styles.notice}>
-            <strong>What to notice</strong>
-            <p>{topic.notice}</p>
-          </section>
-
-          {topicId === "skeleton" && (
-            <section>
-              <p className="eyebrow">Current pose</p>
-              <dl className={styles.stats}>
-                <div><dt>shoulder local</dt><dd>{currentPose.shoulder.toFixed(0)}°</dd></div>
-                <div><dt>elbow local</dt><dd>{currentPose.elbow.toFixed(0)}°</dd></div>
-                <div><dt>wrist world origin</dt><dd>{formatPoint(readout.jointOrigins[2])}</dd></div>
-              </dl>
-            </section>
-          )}
-
-          {topicId === "bind-pose" && (
-            <section>
-              <p className="eyebrow">Why inverse bind?</p>
-              <dl className={styles.stats}>
-                <div><dt>mesh authored in</dt><dd>bind space</dd></div>
-                <div><dt>joint reference</dt><dd>inverse bind</dd></div>
-                <div><dt>rest result</dt><dd>identity deformation</dd></div>
-              </dl>
-            </section>
-          )}
-
-          {topicId === "weights" && (
-            <section>
-              <p className="eyebrow">Selected vertex inspector</p>
-              <dl className={styles.stats}>
-                <div><dt>bind position</dt><dd>{formatPoint(readout.bindPoint)}</dd></div>
-                <div><dt>root weight</dt><dd>{(readout.weights[0] * 100).toFixed(0)}%</dd></div>
-                <div><dt>middle weight</dt><dd>{(readout.weights[1] * 100).toFixed(0)}%</dd></div>
-                <div><dt>root result</dt><dd>{formatPoint(readout.rootContribution)}</dd></div>
-                <div><dt>middle result</dt><dd>{formatPoint(readout.middleContribution)}</dd></div>
-                <div><dt>blended result</dt><dd>{formatPoint(readout.blendedPoint)}</dd></div>
-              </dl>
-            </section>
-          )}
-
-          {topicId === "pipeline" && (
-            <section>
-              <p className="eyebrow">Important boundary</p>
-              <p className={styles.secondaryCopy}>
-                Animation sampling produces a pose. Hierarchy evaluation produces joint worlds. Skinning consumes those matrices. Rendering only sees the resulting vertex positions plus the rest of the mesh attributes.
-              </p>
-            </section>
-          )}
-
-          {topicId === "assembly" && (
-            <section>
-              <p className="eyebrow">Selected model part</p>
-              <strong className={styles.selectedPart}>{selectedAssembly.label}</strong>
-              <p className={styles.secondaryCopy}>{selectedAssembly.detail}</p>
-              <p className={styles.secondaryCopy}>
-                glTF connects these pieces by indices and accessors; the loader resolves them into runtime objects such as BufferGeometry, SkinnedMesh, Skeleton, Bone, and AnimationClip.
-              </p>
-            </section>
-          )}
-          </>)}
-        </aside>
-      </div>
-    </section>
+      </SurfaceContent>
+    </Surface>
   );
 }

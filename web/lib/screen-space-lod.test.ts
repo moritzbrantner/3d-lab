@@ -32,9 +32,10 @@ describe("Rust screen-space LOD evidence", () => {
 
   test("source normals point away from the centre, so winding is outward", () => {
     for (let vertex = 0; vertex < evidence.positions.length; vertex += 3) {
-      const dot = evidence.positions[vertex] * evidence.normals[vertex]
-        + evidence.positions[vertex + 1] * evidence.normals[vertex + 1]
-        + evidence.positions[vertex + 2] * evidence.normals[vertex + 2];
+      const dot =
+        evidence.positions[vertex] * evidence.normals[vertex] +
+        evidence.positions[vertex + 1] * evidence.normals[vertex + 1] +
+        evidence.positions[vertex + 2] * evidence.normals[vertex + 2];
       expect(dot).toBeGreaterThan(0);
     }
   });
@@ -56,8 +57,12 @@ describe("Rust screen-space LOD evidence", () => {
     const [first, ...rest] = firstViewport.policies;
     const truncated = { ...first, idealLevel: first.idealLevel.slice(1) };
     const broken = { ...firstViewport, policies: [truncated, ...rest] };
-    expect(() => parseScreenSpaceLodEvidence({ ...evidence, viewports: [broken, ...otherViewports] })).toThrow();
-    expect(() => parseScreenSpaceLodEvidence({ ...evidence, viewports: [...otherViewports, firstViewport] })).toThrow();
+    expect(() =>
+      parseScreenSpaceLodEvidence({ ...evidence, viewports: [broken, ...otherViewports] }),
+    ).toThrow();
+    expect(() =>
+      parseScreenSpaceLodEvidence({ ...evidence, viewports: [...otherViewports, firstViewport] }),
+    ).toThrow();
   });
 
   test("snaps arbitrary distances onto the evidence grid", () => {
@@ -73,7 +78,9 @@ describe("Rust screen-space LOD evidence", () => {
       const outbound = replayDecisions(evidence, policy, 0, allIndices);
       const outSwitches = outbound.flatMap((decision, index) => {
         const previous = index === 0 ? 0 : outbound[index - 1].level;
-        return decision.level === previous ? [] : [{ distanceIndex: index, from: previous, to: decision.level }];
+        return decision.level === previous
+          ? []
+          : [{ distanceIndex: index, from: previous, to: decision.level }];
       });
       expect(outSwitches).toEqual(policy.outboundSwitches);
 
@@ -82,7 +89,9 @@ describe("Rust screen-space LOD evidence", () => {
       const inbound = replayDecisions(evidence, policy, farLevel, reversed);
       const inSwitches = inbound.flatMap((decision, step) => {
         const previous = step === 0 ? farLevel : inbound[step - 1].level;
-        return decision.level === previous ? [] : [{ distanceIndex: reversed[step], from: previous, to: decision.level }];
+        return decision.level === previous
+          ? []
+          : [{ distanceIndex: reversed[step], from: previous, to: decision.level }];
       });
       expect(inSwitches).toEqual(policy.inboundSwitches);
     }
@@ -90,7 +99,10 @@ describe("Rust screen-space LOD evidence", () => {
 
   test("hysteresis keeps a level while jittering across its ideal threshold", () => {
     const threshold = findPolicy(tall, 2, 0).outboundSwitches[0];
-    const jitter = Array.from({ length: 20 }, (_, frame) => threshold.distanceIndex + (frame % 2 === 0 ? 2 : -2));
+    const jitter = Array.from(
+      { length: 20 },
+      (_, frame) => threshold.distanceIndex + (frame % 2 === 0 ? 2 : -2),
+    );
     const withoutBand = replayDecisions(evidence, findPolicy(tall, 2, 0), threshold.from, jitter);
     const withBand = replayDecisions(evidence, findPolicy(tall, 2, 25), threshold.from, jitter);
     expect(new Set(withoutBand.map((decision) => decision.level)).size).toBe(2);
@@ -123,7 +135,10 @@ describe("viewport height", () => {
     const tallSwitch = findPolicy(tall, 2, 25).outboundSwitches[0];
     expect(shortSwitch.distanceIndex).toBeLessThan(tallSwitch.distanceIndex);
     // Projected error at 360 px is half of the 720 px value (Rust-computed, only compared here).
-    expect(short.projectedErrorPixels[100][1]).toBeCloseTo(tall.projectedErrorPixels[100][1] / 2, 4);
+    expect(short.projectedErrorPixels[100][1]).toBeCloseTo(
+      tall.projectedErrorPixels[100][1] / 2,
+      4,
+    );
   });
 
   test("resizing re-looks up the decision in the matching table, carrying the shown level", () => {
@@ -134,7 +149,9 @@ describe("viewport height", () => {
     state = reduceLodLab(evidence, state, { type: "viewport", availableHeight: 500 });
     expect(state.viewportHeight).toBe(360);
     const short = findPolicy(findViewport(evidence, 360), 2, 25);
-    expect(state.decision).toEqual(lookupDecision(evidence, short, tallSwitch.from, state.distanceIndex));
+    expect(state.decision).toEqual(
+      lookupDecision(evidence, short, tallSwitch.from, state.distanceIndex),
+    );
     expect(state.shownLevel).toBeGreaterThan(tallSwitch.from);
     const unchanged = reduceLodLab(evidence, state, { type: "viewport", availableHeight: 530 });
     expect(unchanged).toBe(state);
@@ -145,12 +162,24 @@ describe("LOD lab state", () => {
   test("carries the shown level so hysteresis holds while dollying back", () => {
     const policy = findPolicy(tall, 2, 25);
     const [coarsen] = policy.outboundSwitches;
-    let state = initialLodLabState(evidence, 720, distanceAt(evidence, coarsen.distanceIndex - 1), 2, 25);
+    let state = initialLodLabState(
+      evidence,
+      720,
+      distanceAt(evidence, coarsen.distanceIndex - 1),
+      2,
+      25,
+    );
     expect(state.shownLevel).toBe(coarsen.from);
-    state = reduceLodLab(evidence, state, { type: "distance", distance: distanceAt(evidence, coarsen.distanceIndex) });
+    state = reduceLodLab(evidence, state, {
+      type: "distance",
+      distance: distanceAt(evidence, coarsen.distanceIndex),
+    });
     expect(state.shownLevel).toBe(coarsen.to);
     expect(state.decision.reason).toBe("coarsened");
-    state = reduceLodLab(evidence, state, { type: "distance", distance: distanceAt(evidence, coarsen.distanceIndex - 1) });
+    state = reduceLodLab(evidence, state, {
+      type: "distance",
+      distance: distanceAt(evidence, coarsen.distanceIndex - 1),
+    });
     expect(state.shownLevel).toBe(coarsen.to);
     expect(state.decision.reason).toBe("kept");
   });
@@ -160,7 +189,9 @@ describe("LOD lab state", () => {
     state = reduceLodLab(evidence, state, { type: "override", level: 3 });
     expect(state.shownLevel).toBe(3);
     state = reduceLodLab(evidence, state, { type: "override", level: null });
-    expect(state.decision).toEqual(lookupDecision(evidence, findPolicy(tall, 2, 25), 3, state.distanceIndex));
+    expect(state.decision).toEqual(
+      lookupDecision(evidence, findPolicy(tall, 2, 25), 3, state.distanceIndex),
+    );
     expect(state.shownLevel).toBe(state.decision.level);
   });
 });

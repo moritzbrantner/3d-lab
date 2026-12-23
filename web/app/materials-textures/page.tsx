@@ -1,25 +1,19 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { MaterialTextureLab } from "@/components/material-texture-lab";
-import styles from "@/components/material-texture-lab.module.css";
+import { LabPage } from "@/components/lab";
 
 export const metadata: Metadata = {
-  title: "Materials & Textures | 3D Lab",
-  description: "Interactive PBR material, texture, UV repeat and sampler wrapping playground for 3d-lab.",
+  title: "Materials and textures",
+  description: "Change PBR material factors, textures, UV repeat and wrapping on a fixed mesh.",
 };
 
-export default function MaterialsTexturesPage() {
+export default function Page() {
   return (
-    <main>
-      <Link href="/" className={styles.backLink}>← Back to fundamentals</Link>
-      <header className={styles.pageHeader}>
-        <p className="eyebrow">3d-lab / materials & textures</p>
-        <h1>Play with the surface model separately from the mesh.</h1>
-        <p className="lede">
-          Keep geometry fixed while you change base color, metallic and roughness factors, texture patterns, UV repetition and sampler wrapping. The controls mirror the renderer-independent asset model; Three.js is only the live preview adapter.
-        </p>
-      </header>
+    <LabPage
+      title="One mesh, many surfaces"
+      description="Change color, metal, roughness and texture while the geometry stays the same."
+    >
       <MaterialTextureLab />
-    </main>
+    </LabPage>
   );
 }

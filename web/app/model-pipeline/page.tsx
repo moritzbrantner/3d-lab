@@ -1,21 +1,20 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { ModelPipelineLab } from "@/components/model-pipeline-lab";
-import styles from "@/components/model-pipeline-lab.module.css";
+import { LabPage } from "@/components/lab";
 
-export default function ModelPipelinePage() {
+export const metadata: Metadata = {
+  title: "Model files",
+  description:
+    "Follow scene, node, mesh, accessor, buffer and material references through a small glTF file.",
+};
+
+export default function Page() {
   return (
-    <main>
-      <Link href="/" className={styles.backLink}>
-        ← Back to fundamentals
-      </Link>
-      <header className={styles.pageHeader}>
-        <p className="eyebrow">3d-lab / model pipeline</p>
-        <h1>A model file is a graph of references before it is a mesh on screen.</h1>
-        <p className="lede">
-          Start with one self-contained glTF 2.0 asset and trace exactly where scene structure, geometry interpretation, raw bytes, and material intent live. The Rust side keeps only the durable asset semantics after decoding.
-        </p>
-      </header>
+    <LabPage
+      title="What is inside a glTF file"
+      description="Follow the references from the scene down to the bytes of one triangle."
+    >
       <ModelPipelineLab />
-    </main>
+    </LabPage>
   );
 }

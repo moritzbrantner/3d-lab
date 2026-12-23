@@ -32,10 +32,12 @@ describe("mesh lesson data", () => {
   });
 
   test("attribute counts must match the position buffer", () => {
-    expect(() => validateMesh({
-      ...triangleMesh,
-      attributes: { uvs: [[0, 0]] },
-    })).toThrow("uv attribute count must match vertex count");
+    expect(() =>
+      validateMesh({
+        ...triangleMesh,
+        attributes: { uvs: [[0, 0]] },
+      }),
+    ).toThrow("uv attribute count must match vertex count");
   });
 
   test("smooth normals accumulate adjacent face normals", () => {
@@ -57,14 +59,24 @@ describe("mesh lesson data", () => {
   });
 
   test("tangent derivation rejects degenerate UV parameterization", () => {
-    expect(() => deriveTangents({
-      vertices: triangleMesh.vertices,
-      indices: triangleMesh.indices,
-      attributes: {
-        normals: [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
-        uvs: [[0, 0], [0, 0], [0, 0]],
-      },
-    })).toThrow("triangle 0 has a degenerate UV parameterization");
+    expect(() =>
+      deriveTangents({
+        vertices: triangleMesh.vertices,
+        indices: triangleMesh.indices,
+        attributes: {
+          normals: [
+            [0, 0, 1],
+            [0, 0, 1],
+            [0, 0, 1],
+          ],
+          uvs: [
+            [0, 0],
+            [0, 0],
+            [0, 0],
+          ],
+        },
+      }),
+    ).toThrow("triangle 0 has a degenerate UV parameterization");
   });
 
   test("subdivision grows vertices and triangles predictably", () => {

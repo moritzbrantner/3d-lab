@@ -4,31 +4,17 @@
 import { useEffect, useRef, useState } from "react";
 import { triangleMesh } from "@/lib/mesh";
 import { packWebGpuMesh } from "@/lib/webgpu-mesh";
-import styles from "./renderer-comparison-lab.module.css";
-
-const SHADER = `
-struct VertexInput {
-  @location(0) position: vec3<f32>,
-};
-
-@vertex
-fn vs_main(input: VertexInput) -> @builtin(position) vec4<f32> {
-  return vec4<f32>(input.position, 1.0);
-}
-
-@fragment
-fn fs_main() -> @location(0) vec4<f32> {
-  return vec4<f32>(0.2, 0.65, 1.0, 1.0);
-}
-`;
+import { cn } from "@moritzbrantner/ui/lib/cn";
+import { Lab, Note, viewportClass } from "./lab";
+import SHADER from "./triangle.wgsl";
 
 type WebGpuStatus = "checking" | "rendered" | "unavailable" | "error";
 
 const statusCopy: Record<WebGpuStatus, string> = {
-  checking: "Checking for a browser WebGPU adapter…",
-  rendered: "The triangle was submitted through the browser WebGPU pipeline.",
-  unavailable: "WebGPU is not available here. The comparison remains readable without it.",
-  error: "The browser exposed WebGPU, but this minimal pipeline could not be completed.",
+  checking: "Looking for a WebGPU adapter",
+  rendered: "Drawn with WebGPU",
+  unavailable: "This browser has no WebGPU.",
+  error: "WebGPU is present, but the triangle could not be drawn.",
 };
 
 export function BrowserWebGpuLab() {
@@ -150,29 +136,42 @@ export function BrowserWebGpuLab() {
   }, []);
 
   return (
-    <article className={styles.comparison}>
-      <section className={styles.heroGrid} aria-labelledby="browser-webgpu-heading">
-        <div className={styles.stage}>
-          <div className={styles.viewport}>
-            <canvas ref={canvasRef} aria-label="Raw browser WebGPU rendering of the indexed triangle" />
+    <Lab
+      id="browser-webgpu-heading"
+      title="Raw WebGPU"
+      viewport={
+        <>
+          <canvas
+            ref={canvasRef}
+            className={cn(viewportClass, "h-80 sm:h-80")}
+            aria-label="Raw browser WebGPU rendering of the indexed triangle"
+          />
+          <p role="status" className="text-sm text-muted-foreground">
+            {statusCopy[status]}
+          </p>
+        </>
+      }
+      controls={
+        <>
+          <Note title="Everything one triangle needs">
+            <ol className="grid list-decimal gap-1 pl-5 text-muted-foreground">
+              <li>Adapter and device</li>
+              <li>Canvas context</li>
+              <li>Vertex and index buffers</li>
+              <li>Shader and render pipeline</li>
+              <li>
+                Render pass with <code>drawIndexed</code>
+              </li>
+            </ol>
+          </Note>
+          <div className="grid gap-2">
+            <h3 className="text-sm font-medium">Shader</h3>
+            <pre className="overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-5">
+              {SHADER.trim()}
+            </pre>
           </div>
-          <p className={styles.caption} role="status">{statusCopy[status]}</p>
-        </div>
-        <div className={styles.explainer}>
-          <p className="eyebrow">Raw browser WebGPU</p>
-          <h2 id="browser-webgpu-heading">Remove the renderer abstraction for one deliberately tiny draw.</h2>
-          <p>
-            This exercise uses the existing renderer-independent <code>triangleMesh</code>, but talks directly to
-            the browser WebGPU API. It stops after a single indexed triangle so the setup cost stays visible instead
-            of growing into a second browser rendering engine.
-          </p>
-          <pre className={styles.dataReadout}>{`navigator.gpu\n  → adapter → device\n  → canvas context\n  → vertex + index buffers\n  → shader + render pipeline\n  → render pass → drawIndexed`}</pre>
-          <p className={styles.boundaryNote}>
-            Three.js remains the primary teaching renderer. Raw WebGPU exists here only to expose the machinery that
-            higher-level renderer APIs intentionally hide.
-          </p>
-        </div>
-      </section>
-    </article>
+        </>
+      }
+    />
   );
 }

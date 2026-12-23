@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { createEditorScene, updateMeshVertex, updateNodeTransform, type EditorScene } from "./scene-editor";
+import {
+  createEditorScene,
+  updateMeshVertex,
+  updateNodeTransform,
+  type EditorScene,
+} from "./scene-editor";
 import {
   EDITOR_SCENE_SNAPSHOT_SCHEMA,
   MAX_EDITOR_SCENE_SNAPSHOT_DEPTH,
@@ -33,32 +38,56 @@ describe("editor scene snapshots", () => {
 
   test("preserves all format-neutral vertex attributes", () => {
     const scene: EditorScene = {
-      nodes: [{
-        id: "mesh",
-        name: "Attributed mesh",
-        parent: null,
-        transform: { translation: [0, 0, 0], rotation: [0.1, 0.2, 0.3], scale: [1, 2, 1] },
-        mesh: {
-          vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
-          indices: [0, 1, 2],
-          attributes: {
-            normals: [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
-            tangents: [[1, 0, 0, 1], [1, 0, 0, 1], [1, 0, 0, 1]],
-            uvs: [[0, 0], [1, 0], [0, 1]],
-            colors: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+      nodes: [
+        {
+          id: "mesh",
+          name: "Attributed mesh",
+          parent: null,
+          transform: { translation: [0, 0, 0], rotation: [0.1, 0.2, 0.3], scale: [1, 2, 1] },
+          mesh: {
+            vertices: [
+              [0, 0, 0],
+              [1, 0, 0],
+              [0, 1, 0],
+            ],
+            indices: [0, 1, 2],
+            attributes: {
+              normals: [
+                [0, 0, 1],
+                [0, 0, 1],
+                [0, 0, 1],
+              ],
+              tangents: [
+                [1, 0, 0, 1],
+                [1, 0, 0, 1],
+                [1, 0, 0, 1],
+              ],
+              uvs: [
+                [0, 0],
+                [1, 0],
+                [0, 1],
+              ],
+              colors: [
+                [1, 0, 0],
+                [0, 1, 0],
+                [0, 0, 1],
+              ],
+            },
           },
         },
-      }],
+      ],
     };
     expect(parseEditorSceneSnapshot(serializeEditorSceneSnapshot(scene))).toEqual(scene);
   });
 
   test("fails closed on schema drift and unsupported fields", () => {
     const snapshot = JSON.parse(serializeEditorSceneSnapshot(createEditorScene()));
-    expect(() => decodeEditorSceneSnapshot({ ...snapshot, schema: "3d-lab/editor-scene-snapshot/v2" }))
-      .toThrow("unsupported scene snapshot schema");
-    expect(() => decodeEditorSceneSnapshot({ ...snapshot, history: [] }))
-      .toThrow('unsupported field "history"');
+    expect(() =>
+      decodeEditorSceneSnapshot({ ...snapshot, schema: "3d-lab/editor-scene-snapshot/v2" }),
+    ).toThrow("unsupported scene snapshot schema");
+    expect(() => decodeEditorSceneSnapshot({ ...snapshot, history: [] })).toThrow(
+      'unsupported field "history"',
+    );
   });
 
   test("bounds untrusted strings in import error messages", () => {
@@ -90,7 +119,9 @@ describe("editor scene snapshots", () => {
     duplicateIds.nodes[1].parent = null;
     const duplicateMessage = errorMessage(duplicateIds);
     expect(duplicateMessage).toContain("duplicate node id");
-    expect(duplicateMessage.length).toBeLessThanOrEqual(MAX_EDITOR_SCENE_SNAPSHOT_ERROR_MESSAGE_CHARS + 1);
+    expect(duplicateMessage.length).toBeLessThanOrEqual(
+      MAX_EDITOR_SCENE_SNAPSHOT_ERROR_MESSAGE_CHARS + 1,
+    );
   });
 
   test("validates hierarchy and mesh data at the import trust boundary", () => {
@@ -99,7 +130,9 @@ describe("editor scene snapshots", () => {
     const body = nodes.find((node) => node.id === "body");
     if (!body) throw new Error("expected body node");
     body.parent = "future-parent";
-    expect(() => decodeEditorSceneSnapshot(snapshot)).toThrow("parents must appear before children");
+    expect(() => decodeEditorSceneSnapshot(snapshot)).toThrow(
+      "parents must appear before children",
+    );
 
     const invalidMesh = JSON.parse(serializeEditorSceneSnapshot(createEditorScene()));
     const invalidBody = invalidMesh.nodes.find((node: { id: string }) => node.id === "body");
@@ -111,21 +144,26 @@ describe("editor scene snapshots", () => {
     const overflowVertex = JSON.parse(serializeEditorSceneSnapshot(createEditorScene()));
     const body = overflowVertex.nodes.find((node: { id: string }) => node.id === "body");
     body.mesh.vertices[0][1] = 1e100;
-    expect(() => decodeEditorSceneSnapshot(overflowVertex))
-      .toThrow("scene snapshot node 1.mesh.vertices[0][1] must be within the f32 range");
+    expect(() => decodeEditorSceneSnapshot(overflowVertex)).toThrow(
+      "scene snapshot node 1.mesh.vertices[0][1] must be within the f32 range",
+    );
 
     const overflowTransform = JSON.parse(serializeEditorSceneSnapshot(createEditorScene()));
     overflowTransform.nodes[0].transform.scale[2] = -1e39;
-    expect(() => decodeEditorSceneSnapshot(overflowTransform))
-      .toThrow("transform.scale[2] must be within the f32 range");
+    expect(() => decodeEditorSceneSnapshot(overflowTransform)).toThrow(
+      "transform.scale[2] must be within the f32 range",
+    );
 
     const atLimit = JSON.parse(serializeEditorSceneSnapshot(createEditorScene()));
     atLimit.nodes[0].transform.translation[0] = 3.4028234663852886e38;
-    expect(decodeEditorSceneSnapshot(atLimit).nodes[0].transform.translation[0]).toBe(3.4028234663852886e38);
+    expect(decodeEditorSceneSnapshot(atLimit).nodes[0].transform.translation[0]).toBe(
+      3.4028234663852886e38,
+    );
 
     const scene = updateMeshVertex(createEditorScene(), "body", 0, [1e100, 0, 0]);
-    expect(() => serializeEditorSceneSnapshot(scene))
-      .toThrow("scene snapshot node body.mesh.vertices[0][0] must be within the f32 range");
+    expect(() => serializeEditorSceneSnapshot(scene)).toThrow(
+      "scene snapshot node body.mesh.vertices[0][0] must be within the f32 range",
+    );
   });
 
   test("bounds imported hierarchy size and depth before it reaches recursive UI rendering", () => {
@@ -139,20 +177,24 @@ describe("editor scene snapshots", () => {
     const tooDeep = Array.from({ length: MAX_EDITOR_SCENE_SNAPSHOT_DEPTH + 1 }, (_, index) =>
       node(index, index === 0 ? null : `node-${index - 1}`),
     );
-    expect(() => decodeEditorSceneSnapshot({
-      schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
-      nodes: tooDeep,
-    })).toThrow("hierarchy depth limit");
+    expect(() =>
+      decodeEditorSceneSnapshot({
+        schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
+        nodes: tooDeep,
+      }),
+    ).toThrow("hierarchy depth limit");
 
     const tooMany: unknown[] = Array.from(
       { length: MAX_EDITOR_SCENE_SNAPSHOT_NODES + 1 },
       (_, index) => node(index, null),
     );
     tooMany[0] = {};
-    expect(() => decodeEditorSceneSnapshot({
-      schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
-      nodes: tooMany,
-    })).toThrow("node count");
+    expect(() =>
+      decodeEditorSceneSnapshot({
+        schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
+        nodes: tooMany,
+      }),
+    ).toThrow("node count");
   });
 
   test("bounds imported node names and ids before they reach hierarchy and inspector text", () => {
@@ -164,32 +206,46 @@ describe("editor scene snapshots", () => {
     });
     const atLimit = decodeEditorSceneSnapshot({
       schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
-      nodes: [node("i".repeat(MAX_EDITOR_SCENE_SNAPSHOT_NODE_ID_CHARS), "n".repeat(MAX_EDITOR_SCENE_SNAPSHOT_NODE_NAME_CHARS))],
+      nodes: [
+        node(
+          "i".repeat(MAX_EDITOR_SCENE_SNAPSHOT_NODE_ID_CHARS),
+          "n".repeat(MAX_EDITOR_SCENE_SNAPSHOT_NODE_NAME_CHARS),
+        ),
+      ],
     });
     expect(atLimit.nodes[0]?.name.length).toBe(MAX_EDITOR_SCENE_SNAPSHOT_NODE_NAME_CHARS);
 
     const hugeName = "word ".repeat(200_000);
-    const decodeName = () => decodeEditorSceneSnapshot({
-      schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
-      nodes: [node("root", hugeName)],
-    });
-    expect(decodeName).toThrow(`name length ${hugeName.length} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_NODE_NAME_CHARS}`);
+    const decodeName = () =>
+      decodeEditorSceneSnapshot({
+        schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
+        nodes: [node("root", hugeName)],
+      });
+    expect(decodeName).toThrow(
+      `name length ${hugeName.length} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_NODE_NAME_CHARS}`,
+    );
     try {
       decodeName();
     } catch (error) {
-      expect((error as Error).message.length).toBeLessThanOrEqual(MAX_EDITOR_SCENE_SNAPSHOT_ERROR_MESSAGE_CHARS + 1);
+      expect((error as Error).message.length).toBeLessThanOrEqual(
+        MAX_EDITOR_SCENE_SNAPSHOT_ERROR_MESSAGE_CHARS + 1,
+      );
       expect((error as Error).message).not.toContain("word word");
     }
 
-    expect(() => decodeEditorSceneSnapshot({
-      schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
-      nodes: [node("i".repeat(MAX_EDITOR_SCENE_SNAPSHOT_NODE_ID_CHARS + 1), "Root")],
-    })).toThrow(`id length ${MAX_EDITOR_SCENE_SNAPSHOT_NODE_ID_CHARS + 1} exceeds limit`);
+    expect(() =>
+      decodeEditorSceneSnapshot({
+        schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
+        nodes: [node("i".repeat(MAX_EDITOR_SCENE_SNAPSHOT_NODE_ID_CHARS + 1), "Root")],
+      }),
+    ).toThrow(`id length ${MAX_EDITOR_SCENE_SNAPSHOT_NODE_ID_CHARS + 1} exceeds limit`);
 
     const scene = createEditorScene();
     const renamed: EditorScene = {
       nodes: scene.nodes.map((entry, index) =>
-        index === 0 ? { ...entry, name: "n".repeat(MAX_EDITOR_SCENE_SNAPSHOT_NODE_NAME_CHARS + 1) } : entry,
+        index === 0
+          ? { ...entry, name: "n".repeat(MAX_EDITOR_SCENE_SNAPSHOT_NODE_NAME_CHARS + 1) }
+          : entry,
       ),
     };
     expect(() => serializeEditorSceneSnapshot(renamed)).toThrow("name length");
@@ -204,40 +260,53 @@ describe("editor scene snapshots", () => {
       mesh: { vertices, indices },
     });
 
-    expect(() => decodeEditorSceneSnapshot({
-      schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
-      nodes: [meshNode(
-        "too-many-vertices",
-        Array(MAX_EDITOR_SCENE_SNAPSHOT_VERTICES_PER_MESH + 1).fill([0, 0, 0]),
-        [0, 0, 0],
-      )],
-    })).toThrow("vertices count");
+    expect(() =>
+      decodeEditorSceneSnapshot({
+        schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
+        nodes: [
+          meshNode(
+            "too-many-vertices",
+            Array(MAX_EDITOR_SCENE_SNAPSHOT_VERTICES_PER_MESH + 1).fill([0, 0, 0]),
+            [0, 0, 0],
+          ),
+        ],
+      }),
+    ).toThrow("vertices count");
 
-    expect(() => decodeEditorSceneSnapshot({
-      schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
-      nodes: [meshNode(
-        "too-many-indices",
-        [[0, 0, 0]],
-        Array(MAX_EDITOR_SCENE_SNAPSHOT_INDICES_PER_MESH + 1).fill(0),
-      )],
-    })).toThrow("indices count");
+    expect(() =>
+      decodeEditorSceneSnapshot({
+        schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
+        nodes: [
+          meshNode(
+            "too-many-indices",
+            [[0, 0, 0]],
+            Array(MAX_EDITOR_SCENE_SNAPSHOT_INDICES_PER_MESH + 1).fill(0),
+          ),
+        ],
+      }),
+    ).toThrow("indices count");
 
     const firstCount = Math.floor(MAX_EDITOR_SCENE_SNAPSHOT_TOTAL_VERTICES / 2);
     const secondCount = MAX_EDITOR_SCENE_SNAPSHOT_TOTAL_VERTICES - firstCount;
-    expect(() => decodeEditorSceneSnapshot({
-      schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
-      nodes: [
-        meshNode("aggregate-a", Array(firstCount).fill([0, 0, 0]), [0, 0, 0]),
-        meshNode("aggregate-b", Array(secondCount).fill([0, 0, 0]), [0, 0, 0]),
-        meshNode("aggregate-overflow", [[0, 0, 0]], [0, 0, 0]),
-      ],
-    })).toThrow("total vertex limit");
+    expect(() =>
+      decodeEditorSceneSnapshot({
+        schema: EDITOR_SCENE_SNAPSHOT_SCHEMA,
+        nodes: [
+          meshNode("aggregate-a", Array(firstCount).fill([0, 0, 0]), [0, 0, 0]),
+          meshNode("aggregate-b", Array(secondCount).fill([0, 0, 0]), [0, 0, 0]),
+          meshNode("aggregate-overflow", [[0, 0, 0]], [0, 0, 0]),
+        ],
+      }),
+    ).toThrow("total vertex limit");
   });
 
   test("rejects oversized file metadata before the UI reads it", () => {
-    expect(() => validateEditorSceneSnapshotFileSize(MAX_EDITOR_SCENE_SNAPSHOT_FILE_BYTES)).not.toThrow();
-    expect(() => validateEditorSceneSnapshotFileSize(MAX_EDITOR_SCENE_SNAPSHOT_FILE_BYTES + 1))
-      .toThrow("file size");
+    expect(() =>
+      validateEditorSceneSnapshotFileSize(MAX_EDITOR_SCENE_SNAPSHOT_FILE_BYTES),
+    ).not.toThrow();
+    expect(() =>
+      validateEditorSceneSnapshotFileSize(MAX_EDITOR_SCENE_SNAPSHOT_FILE_BYTES + 1),
+    ).toThrow("file size");
   });
 
   test("serializer never returns a snapshot larger than the import limit", () => {
@@ -266,28 +335,35 @@ describe("editor scene snapshots", () => {
 
   test("serializer applies the same node and geometry budgets the decoder enforces", () => {
     const transform = { translation: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] } as const;
-    const flatNode = (index: number) => ({
-      id: `node-${index}`,
-      name: `Node ${index}`,
-      parent: null,
-      transform: {
-        translation: [...transform.translation],
-        rotation: [...transform.rotation],
-        scale: [...transform.scale],
-      },
-    }) as EditorScene["nodes"][number];
-    const meshNode = (id: string, vertexCount: number) => ({
-      ...flatNode(0),
-      id,
-      name: id,
-      mesh: {
-        vertices: Array.from({ length: vertexCount }, (_, index) => [index, 0, 0] as [number, number, number]),
-        indices: [0, 1, 2],
-      },
-    }) as EditorScene["nodes"][number];
+    const flatNode = (index: number) =>
+      ({
+        id: `node-${index}`,
+        name: `Node ${index}`,
+        parent: null,
+        transform: {
+          translation: [...transform.translation],
+          rotation: [...transform.rotation],
+          scale: [...transform.scale],
+        },
+      }) as EditorScene["nodes"][number];
+    const meshNode = (id: string, vertexCount: number) =>
+      ({
+        ...flatNode(0),
+        id,
+        name: id,
+        mesh: {
+          vertices: Array.from(
+            { length: vertexCount },
+            (_, index) => [index, 0, 0] as [number, number, number],
+          ),
+          indices: [0, 1, 2],
+        },
+      }) as EditorScene["nodes"][number];
 
     const tooManyNodes: EditorScene = {
-      nodes: Array.from({ length: MAX_EDITOR_SCENE_SNAPSHOT_NODES + 1 }, (_, index) => flatNode(index)),
+      nodes: Array.from({ length: MAX_EDITOR_SCENE_SNAPSHOT_NODES + 1 }, (_, index) =>
+        flatNode(index),
+      ),
     };
     expect(() => serializeEditorSceneSnapshot(tooManyNodes)).toThrow("node count");
 
@@ -309,8 +385,9 @@ describe("editor scene snapshots", () => {
   });
 
   test("rejects empty scenes, malformed tuples, and invalid JSON explicitly", () => {
-    expect(() => decodeEditorSceneSnapshot({ schema: EDITOR_SCENE_SNAPSHOT_SCHEMA, nodes: [] }))
-      .toThrow("at least one node");
+    expect(() =>
+      decodeEditorSceneSnapshot({ schema: EDITOR_SCENE_SNAPSHOT_SCHEMA, nodes: [] }),
+    ).toThrow("at least one node");
 
     const snapshot = JSON.parse(serializeEditorSceneSnapshot(createEditorScene()));
     snapshot.nodes[0].transform.translation = [0, 0];

@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { CHARACTER_CYCLE_SECONDS, createCharacterPose, sampleCharacterPose, sampleCharacterPoseInto, stepCharacterPhase } from "./character-rig";
+import {
+  CHARACTER_CYCLE_SECONDS,
+  createCharacterPose,
+  sampleCharacterPose,
+  sampleCharacterPoseInto,
+  stepCharacterPhase,
+} from "./character-rig";
 
 describe("character pose runtime", () => {
   test("reuses output and overwrites every channel when motions change", () => {
@@ -37,7 +43,10 @@ describe("character pose runtime", () => {
 
   test("frame stepping is exactly 1/60 second and clamps at clip boundaries", () => {
     const phase = 0.3;
-    expect((stepCharacterPhase(phase, 1) - phase) * CHARACTER_CYCLE_SECONDS).toBeCloseTo(1 / 60, 12);
+    expect((stepCharacterPhase(phase, 1) - phase) * CHARACTER_CYCLE_SECONDS).toBeCloseTo(
+      1 / 60,
+      12,
+    );
     expect(stepCharacterPhase(stepCharacterPhase(phase, 1), -1)).toBeCloseTo(phase, 12);
     expect(stepCharacterPhase(0, -1)).toBe(0);
     expect(stepCharacterPhase(1, 1)).toBe(1);

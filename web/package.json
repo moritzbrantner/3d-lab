@@ -5,24 +5,37 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "typecheck": "tsc --noEmit",
-    "test": "bun test",
+    "preview": "bun scripts/preview.ts",
+    "typecheck": "next typegen && tsc --noEmit",
+    "lint": "oxlint app components lib test",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "bun test components lib",
+    "test:browser": "playwright test",
+    "check": "bun run format:check && bun run lint && bun run typecheck && bun run test && bun run build",
     "predev": "bun ../scripts/sync-web-animation-fixtures.mjs && (cd .. && bun run build:imported-character-wasm)",
     "prebuild": "bun ../scripts/sync-web-animation-fixtures.mjs && (cd .. && bun run build:imported-character-wasm)"
   },
   "dependencies": {
     "@moritzbrantner/three-d-renderer": "file:..",
+    "@moritzbrantner/ui": "github:moritzbrantner/ui#11c802dad5c0991e3e0e123fabd64b2b58ecdc00",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/bun": "1.5.0",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
     "@types/three": "0.187.0",
     "@webgpu/types": "0.1.74",
-    "typescript": "5.9.3"
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.1.2"
   }
 }

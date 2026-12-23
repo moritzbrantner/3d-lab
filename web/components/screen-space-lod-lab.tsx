@@ -18,7 +18,17 @@ import {
   type LodSwitch,
 } from "@/lib/screen-space-lod";
 import { PrecisionRange } from "./PrecisionRange";
-import styles from "./screen-space-lod-lab.module.css";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@moritzbrantner/ui/components/stable/table";
+import { cn } from "@moritzbrantner/ui/lib/cn";
+import { Check, Choice, Facts, Lab, Note, viewportClass } from "./lab";
 
 const range = distanceRange(evidence);
 const budgets = pixelBudgets(evidence);
@@ -29,26 +39,47 @@ const tallestViewport = viewportHeights(evidence).at(-1)!;
 const availableViewportHeight = () => Math.round(window.innerHeight * 0.72);
 const formatPixels = (value: number) => (value < 10 ? value.toFixed(2) : value.toFixed(1));
 
-function SwitchList({ label, switches, onJump }: { label: string; switches: LodSwitch[]; onJump: (distance: number) => void }) {
+function SwitchList({
+  label,
+  switches,
+  onJump,
+}: {
+  label: string;
+  switches: LodSwitch[];
+  onJump: (distance: number) => void;
+}) {
   return (
-    <div className={styles.switchRow}>
-      <span>{label}</span>
-      {switches.length === 0 ? <em>none in range</em> : switches.map((entry) => {
-        const distance = distanceAt(evidence, entry.distanceIndex);
-        return (
-          <button key={`${entry.from}-${entry.to}`} type="button" onClick={() => onJump(distance)}
-            title={`Move the camera to ${distance}`}>
-            L{entry.from}→L{entry.to} @ {distance}
-          </button>
-        );
-      })}
+    <div className="grid gap-1.5">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="flex flex-wrap gap-1.5">
+        {switches.length === 0 ? (
+          <span className="text-sm text-muted-foreground">No switch in range</span>
+        ) : (
+          switches.map((entry) => {
+            const distance = distanceAt(evidence, entry.distanceIndex);
+            return (
+              <Button
+                key={`${entry.from}-${entry.to}`}
+                size="sm"
+                variant="outline"
+                onClick={() => onJump(distance)}
+                title={`Move the camera to ${distance}`}
+              >
+                L{entry.from} to L{entry.to} at {distance}
+              </Button>
+            );
+          })
+        )}
+      </div>
     </div>
   );
 }
 
 export function ScreenSpaceLodLab() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [state, dispatch] = useReducer(reduce, undefined, () => initialLodLabState(evidence, tallestViewport, 6, 2, 25));
+  const [state, dispatch] = useReducer(reduce, undefined, () =>
+    initialLodLabState(evidence, tallestViewport, 6, 2, 25),
+  );
   const [wireframe, setWireframe] = useState(true);
   const [compare, setCompare] = useState(false);
   const distance = distanceAt(evidence, state.distanceIndex);
@@ -71,13 +102,12 @@ export function ScreenSpaceLodLab() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setScissorTest(true);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c111a);
     const camera = new THREE.PerspectiveCamera(evidence.view.verticalFovDegrees, 1, 0.05, 200);
 
     const position = new THREE.Float32BufferAttribute(evidence.positions, 3);
@@ -90,10 +120,19 @@ export function ScreenSpaceLodLab() {
       return geometry;
     });
     const surfaceMaterial = new THREE.MeshStandardMaterial({
-      color: 0x9fb4d8, roughness: 0.62, metalness: 0.04,
-      polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+      color: 0x9fb4d8,
+      roughness: 0.62,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
     });
-    const wireMaterial = new THREE.MeshBasicMaterial({ color: 0xffc56b, wireframe: true, transparent: true, opacity: 0.55 });
+    const wireMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffc56b,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.55,
+    });
     const surface = new THREE.Mesh(geometries[0], surfaceMaterial);
     const wire = new THREE.Mesh(geometries[0], wireMaterial);
     scene.add(surface, wire);
@@ -113,7 +152,11 @@ export function ScreenSpaceLodLab() {
     const onPointerMove = (event: PointerEvent) => {
       if (!drag || drag.id !== event.pointerId) return;
       orbit.yaw -= (event.clientX - drag.x) * 0.008;
-      orbit.pitch = THREE.MathUtils.clamp(orbit.pitch + (event.clientY - drag.y) * 0.008, -1.4, 1.4);
+      orbit.pitch = THREE.MathUtils.clamp(
+        orbit.pitch + (event.clientY - drag.y) * 0.008,
+        -1.4,
+        1.4,
+      );
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY };
     };
     const onPointerUp = (event: PointerEvent) => {
@@ -125,14 +168,20 @@ export function ScreenSpaceLodLab() {
       event.preventDefault();
       const shown = viewRef.current.distance;
       const base = Math.abs(wheelDistance - shown) < range.step ? wheelDistance : shown;
-      wheelDistance = THREE.MathUtils.clamp(base * Math.exp(event.deltaY * 0.0015), range.min, range.max);
+      wheelDistance = THREE.MathUtils.clamp(
+        base * Math.exp(event.deltaY * 0.0015),
+        range.min,
+        range.max,
+      );
       dispatch({ type: "distance", distance: wheelDistance });
     };
     const onKeyDown = (event: KeyboardEvent) => {
       const current = viewRef.current.distance;
       const fast = event.shiftKey ? 10 : 1;
-      if (event.key === "+" || event.key === "=") dispatch({ type: "distance", distance: current - range.step * fast });
-      else if (event.key === "-") dispatch({ type: "distance", distance: current + range.step * fast });
+      if (event.key === "+" || event.key === "=")
+        dispatch({ type: "distance", distance: current - range.step * fast });
+      else if (event.key === "-")
+        dispatch({ type: "distance", distance: current + range.step * fast });
       else if (event.key === "ArrowLeft") orbit.yaw += 0.1;
       else if (event.key === "ArrowRight") orbit.yaw -= 0.1;
       else if (event.key === "ArrowUp") orbit.pitch = Math.min(1.4, orbit.pitch + 0.1);
@@ -147,7 +196,8 @@ export function ScreenSpaceLodLab() {
     canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("keydown", onKeyDown);
 
-    const resize = () => renderer.setSize(Math.max(canvas.clientWidth, 1), Math.max(canvas.clientHeight, 1), false);
+    const resize = () =>
+      renderer.setSize(Math.max(canvas.clientWidth, 1), Math.max(canvas.clientHeight, 1), false);
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
@@ -203,79 +253,131 @@ export function ScreenSpaceLodLab() {
   }, []);
 
   return (
-    <section className={styles.lab} aria-labelledby="lod-lab-heading">
-      <div className={styles.viewportPanel}>
-        <h2 id="lod-lab-heading" className={styles.srOnly}>Screen-space LOD viewport</h2>
-        <canvas ref={canvasRef} className={styles.canvas} tabIndex={0}
-          style={{ height: state.viewportHeight }} data-evidence-height={state.viewportHeight}
-          aria-label={`Displaced sphere at distance ${distance}, showing LOD ${state.shownLevel}. Drag to orbit, scroll or press plus and minus to change distance.`} />
-        <p className={styles.viewportHint}>
-          {compare ? <><span>Left: source L0</span><span>Right: shown L{state.shownLevel}</span></> : <span>Drag to orbit · scroll or +/− to dolly</span>}
-        </p>
-      </div>
-
-      <aside className={styles.inspector} aria-label="LOD inspector">
-        <dl className={styles.readout}>
-          <div><dt>Shown</dt><dd>L{state.shownLevel} · {shown.triangleCount} tris</dd></div>
-          <div><dt>Policy</dt><dd>{state.overrideLevel === null ? `${state.decision.reason}, ideal L${state.decision.idealLevel}` : `override (policy L${state.decision.level})`}</dd></div>
-          <div><dt>Error on screen</dt><dd>{formatPixels(projected[state.shownLevel])} px / {state.maxPixelError} px</dd></div>
-        </dl>
-
-        <PrecisionRange label="Camera distance" value={distance} min={range.min} max={range.max} step={range.step}
-          onChange={(next) => dispatch({ type: "distance", distance: next })} />
-
-        <fieldset className={styles.segmented}>
-          <legend>Pixel budget</legend>
-          {budgets.map((budget) => (
-            <button key={budget} type="button" aria-pressed={state.maxPixelError === budget}
-              onClick={() => dispatch({ type: "policy", maxPixelError: budget })}>{budget} px</button>
-          ))}
-        </fieldset>
-        <fieldset className={styles.segmented}>
-          <legend>Hysteresis band</legend>
-          {hysteresisOptions.map((percent) => (
-            <button key={percent} type="button" aria-pressed={state.hysteresisPercent === percent}
-              onClick={() => dispatch({ type: "policy", hysteresisPercent: percent })}>±{percent}%</button>
-          ))}
-        </fieldset>
-        <fieldset className={styles.segmented}>
-          <legend>Level</legend>
-          <button type="button" aria-pressed={state.overrideLevel === null}
-            onClick={() => dispatch({ type: "override", level: null })}>Auto</button>
-          {evidence.levels.map((level) => (
-            <button key={level.level} type="button" aria-pressed={state.overrideLevel === level.level}
-              onClick={() => dispatch({ type: "override", level: level.level })}>L{level.level}</button>
-          ))}
-        </fieldset>
-        <div className={styles.toggles}>
-          <label><input type="checkbox" checked={wireframe} onChange={(event) => setWireframe(event.target.checked)} /> Wireframe</label>
-          <label><input type="checkbox" checked={compare} onChange={(event) => setCompare(event.target.checked)} /> Split with source</label>
-        </div>
-
-        <table className={styles.levels}>
-          <thead><tr><th>Level</th><th>Tris</th><th>Error</th><th>On screen</th></tr></thead>
-          <tbody>
-            {evidence.levels.map((level) => (
-              <tr key={level.level} aria-current={level.level === state.shownLevel || undefined}>
-                <td>L{level.level}{level.level === state.decision.idealLevel ? " ·ideal" : ""}</td>
-                <td>{level.triangleCount}</td>
-                <td>{level.geometricError.toFixed(4)}</td>
-                <td>{formatPixels(projected[level.level])} px</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <div className={styles.switches}>
-          <SwitchList label="Dolly out" switches={policy.outboundSwitches} onJump={(next) => dispatch({ type: "distance", distance: next })} />
-          <SwitchList label="Dolly in" switches={policy.inboundSwitches} onJump={(next) => dispatch({ type: "distance", distance: next })} />
-        </div>
-
-        <p className={styles.provenance}>
-          Levels and decisions come from <code>three-d-lod</code> ({evidence.simplifierId}), sampled every {range.step} units for this {state.viewportHeight} px tall, {evidence.view.verticalFovDegrees}° view
-          (Rust tables exist for {viewportHeights(evidence).join(", ")} px; the canvas snaps to the tallest that fits). Errors are in object units.
-        </p>
-      </aside>
-    </section>
+    <Lab
+      id="lod-lab-heading"
+      title="Displaced sphere"
+      controlsLabel="LOD inspector"
+      viewport={
+        <>
+          <canvas
+            ref={canvasRef}
+            className={cn(viewportClass, "box-content h-auto w-[calc(100%-2px)] sm:h-auto")}
+            tabIndex={0}
+            style={{ height: state.viewportHeight }}
+            data-evidence-height={state.viewportHeight}
+            aria-label={`Displaced sphere at distance ${distance}, showing LOD ${state.shownLevel}. Drag to orbit, scroll or press plus and minus to change distance.`}
+          />
+          {compare ? (
+            <p className="flex justify-between text-sm text-muted-foreground">
+              <span>Source L0</span>
+              <span>Shown L{state.shownLevel}</span>
+            </p>
+          ) : null}
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Level</TableHead>
+                <TableHead>Triangles</TableHead>
+                <TableHead>Error (object units)</TableHead>
+                <TableHead>Error on screen</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {evidence.levels.map((level) => (
+                <TableRow
+                  key={level.level}
+                  aria-current={level.level === state.shownLevel || undefined}
+                  className="tabular-nums aria-[current=true]:bg-muted"
+                >
+                  <TableCell>
+                    L{level.level}
+                    {level.level === state.decision.idealLevel ? " (ideal)" : ""}
+                  </TableCell>
+                  <TableCell>{level.triangleCount}</TableCell>
+                  <TableCell>{level.geometricError.toFixed(4)}</TableCell>
+                  <TableCell>{formatPixels(projected[level.level])} px</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </>
+      }
+      controls={
+        <>
+          <PrecisionRange
+            label="Camera distance"
+            value={distance}
+            min={range.min}
+            max={range.max}
+            step={range.step}
+            onChange={(next) => dispatch({ type: "distance", distance: next })}
+          />
+          <Facts
+            facts={[
+              { label: "Shown", value: `L${state.shownLevel}, ${shown.triangleCount} triangles` },
+              {
+                label: "Policy",
+                value:
+                  state.overrideLevel === null
+                    ? `${state.decision.reason}, ideal L${state.decision.idealLevel}`
+                    : `override, policy says L${state.decision.level}`,
+              },
+              {
+                label: "Error on screen",
+                value: `${formatPixels(projected[state.shownLevel])} of ${state.maxPixelError} px`,
+              },
+            ]}
+          />
+          <Choice
+            label="Pixel budget"
+            value={state.maxPixelError}
+            options={budgets.map((budget) => ({ value: budget, label: `${budget} px` }))}
+            onChange={(maxPixelError) => dispatch({ type: "policy", maxPixelError })}
+          />
+          <Choice
+            label="Hysteresis band"
+            value={state.hysteresisPercent}
+            options={hysteresisOptions.map((percent) => ({
+              value: percent,
+              label: `±${percent}%`,
+            }))}
+            onChange={(hysteresisPercent) => dispatch({ type: "policy", hysteresisPercent })}
+          />
+          <Choice
+            label="Level"
+            value={state.overrideLevel ?? "auto"}
+            options={[
+              { value: "auto" as number | "auto", label: "Auto" },
+              ...evidence.levels.map((level) => ({ value: level.level, label: `L${level.level}` })),
+            ]}
+            onChange={(level) =>
+              dispatch({ type: "override", level: level === "auto" ? null : level })
+            }
+          />
+          <div>
+            <Check label="Wireframe" checked={wireframe} onChange={setWireframe} />
+            <Check label="Split with source" checked={compare} onChange={setCompare} />
+          </div>
+          <SwitchList
+            label="Moving away"
+            switches={policy.outboundSwitches}
+            onJump={(next) => dispatch({ type: "distance", distance: next })}
+          />
+          <SwitchList
+            label="Moving closer"
+            switches={policy.inboundSwitches}
+            onJump={(next) => dispatch({ type: "distance", distance: next })}
+          />
+          <Note title="Computed in Rust">
+            <p>
+              <code>three-d-lod</code> made the levels ({evidence.simplifierId}) and every decision,
+              in steps of {range.step} for a {state.viewportHeight} px tall view of{" "}
+              {evidence.view.verticalFovDegrees}°. Tables exist for{" "}
+              {viewportHeights(evidence).join(", ")} px.
+            </p>
+          </Note>
+        </>
+      }
+    />
   );
 }

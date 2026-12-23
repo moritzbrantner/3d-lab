@@ -27,13 +27,17 @@ describe("skeletal animation clip clock", () => {
       expect(time).toBeCloseTo((frameDelta * (frame + 1)) % TEACHING_CLIP_DURATION, 9);
     });
     expect(publishes).toBeGreaterThan(0);
-    expect(publishes).toBeLessThanOrEqual(Math.floor((frames * frameDelta) / CLIP_UI_PUBLISH_INTERVAL));
+    expect(publishes).toBeLessThanOrEqual(
+      Math.floor((frames * frameDelta) / CLIP_UI_PUBLISH_INTERVAL),
+    );
     expect(publishes).toBeLessThan(frames / 5);
   });
 
   test("publishes exactly once per interval with exactly representable steps", () => {
     const clock = createClipClock(0);
-    const results = Array.from({ length: 8 }, () => advanceClipClock(clock, 0.0625, { publishInterval: 0.125 }));
+    const results = Array.from({ length: 8 }, () =>
+      advanceClipClock(clock, 0.0625, { publishInterval: 0.125 }),
+    );
     expect(results).toEqual([false, true, false, true, false, true, false, true]);
     expect(clock.time).toBe(0.5);
   });

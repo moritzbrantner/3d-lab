@@ -22,10 +22,19 @@ export const CHARACTER_PREVIEW_FPS = 60;
 
 export function createCharacterPose(): CharacterPose {
   return {
-    rootX: 0, rootY: 0, rootYaw: 0, spineZ: 0,
-    leftShoulderX: 0, rightShoulderX: 0, rightShoulderZ: 0,
-    leftElbowX: 0, rightElbowX: 0, leftHipX: 0, rightHipX: 0,
-    leftKneeX: 0, rightKneeX: 0,
+    rootX: 0,
+    rootY: 0,
+    rootYaw: 0,
+    spineZ: 0,
+    leftShoulderX: 0,
+    rightShoulderX: 0,
+    rightShoulderZ: 0,
+    leftElbowX: 0,
+    rightElbowX: 0,
+    leftHipX: 0,
+    rightHipX: 0,
+    leftKneeX: 0,
+    rightKneeX: 0,
   };
 }
 
@@ -98,5 +107,8 @@ export function stepCharacterPhase(phase: number, frames: number): number {
   if (!Number.isFinite(phase) || !Number.isInteger(frames)) {
     throw new RangeError("frame stepping requires a finite phase and integer frame count");
   }
-  return Math.min(1, Math.max(0, phase + frames / (CHARACTER_PREVIEW_FPS * CHARACTER_CYCLE_SECONDS)));
+  return Math.min(
+    1,
+    Math.max(0, phase + frames / (CHARACTER_PREVIEW_FPS * CHARACTER_CYCLE_SECONDS)),
+  );
 }

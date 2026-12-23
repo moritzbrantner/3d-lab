@@ -1,24 +1,21 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { SceneEditorLab } from "@/components/scene-editor-lab";
 import { SceneTopologyLab } from "@/components/scene-topology-lab";
-import styles from "@/components/scene-editor-lab.module.css";
+import { LabPage } from "@/components/lab";
 
-export default function SceneEditorPage() {
+export const metadata: Metadata = {
+  title: "Scene editor",
+  description: "Edit a scene graph, its transforms, vertices and faces in the browser.",
+};
+
+export default function Page() {
   return (
-    <main>
-      <header className="hero">
-        <p className="eyebrow">3d-lab / authoring</p>
-        <h1>Inspect the graph. Select the mesh. Move the vertex.</h1>
-        <p className="lede">
-          A small scene editor for learning how hierarchy, local transforms, indexed mesh data, picking, topology edits, and
-          rendering fit together. The editor mutates format-neutral model data first and lets Three.js visualize the result.
-        </p>
-      </header>
+    <LabPage
+      title="Edit a scene down to its vertices"
+      description="Move nodes and vertices, cut into faces, and undo any step."
+    >
       <SceneEditorLab />
       <SceneTopologyLab />
-      <Link href="/" className={styles.backLink}>
-        ← Back to 3D fundamentals
-      </Link>
-    </main>
+    </LabPage>
   );
 }

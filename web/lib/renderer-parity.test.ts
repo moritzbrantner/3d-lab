@@ -28,7 +28,10 @@ type RendererParityFixture = {
   };
 };
 
-const fixtureUrl = new URL("../../fixtures/renderer-parity/cube-and-transform.json", import.meta.url);
+const fixtureUrl = new URL(
+  "../../fixtures/renderer-parity/cube-and-transform.json",
+  import.meta.url,
+);
 const fixture = JSON.parse(readFileSync(fixtureUrl, "utf8")) as RendererParityFixture;
 
 function expectMatrixClose(actual: readonly number[], expected: readonly number[]) {
@@ -45,7 +48,8 @@ describe("renderer parity fixture", () => {
   });
 
   test("Three.js TRS composition matches the canonical column-major matrix", () => {
-    const { translation, rotationAxis, rotationRadians, scale, columnMajorMatrix } = fixture.transform;
+    const { translation, rotationAxis, rotationRadians, scale, columnMajorMatrix } =
+      fixture.transform;
     const axis = new THREE.Vector3(...rotationAxis).normalize();
     const rotation = new THREE.Matrix4().makeRotationAxis(axis, rotationRadians);
     const matrix = new THREE.Matrix4()

@@ -2,17 +2,16 @@
 
 import { PrecisionRange } from "./PrecisionRange";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import * as THREE from "three";
+import { viewportGrid } from "@/lib/three-resources";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { VertexNormalsHelper } from "three/examples/jsm/helpers/VertexNormalsHelper.js";
 import {
   buildAdvancedLessonScene,
   type AdvancedSceneRuntime,
 } from "@/components/advanced-three-lessons";
-import {
-  DEFAULT_ADVANCED_STATE,
-  type AdvancedLessonState,
-} from "@/lib/animation-data";
+import { DEFAULT_ADVANCED_STATE, type AdvancedLessonState } from "@/lib/animation-data";
 import {
   coloredTriangleMesh,
   cubeMesh,
@@ -24,6 +23,10 @@ import {
   type IndexedMesh,
 } from "@/lib/mesh";
 import { lessons, type LessonId } from "@/lib/lessons";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
+import { cn } from "@moritzbrantner/ui/lib/cn";
+import { Surface, SurfaceContent, useShowcaseTheme } from "@moritzbrantner/ui/shell";
+import { Choice, Facts, Note, Pick, viewportClass } from "./lab";
 
 type TransformState = {
   rotateY: number;
@@ -53,7 +56,10 @@ function meshGeometry(mesh: IndexedMesh): THREE.BufferGeometry {
   geometry.setIndex([...mesh.indices]);
 
   if (mesh.attributes?.normals) {
-    geometry.setAttribute("normal", new THREE.Float32BufferAttribute(mesh.attributes.normals.flat(), 3));
+    geometry.setAttribute(
+      "normal",
+      new THREE.Float32BufferAttribute(mesh.attributes.normals.flat(), 3),
+    );
   } else {
     geometry.computeVertexNormals();
   }
@@ -63,7 +69,10 @@ function meshGeometry(mesh: IndexedMesh): THREE.BufferGeometry {
   }
 
   if (mesh.attributes?.colors) {
-    geometry.setAttribute("color", new THREE.Float32BufferAttribute(mesh.attributes.colors.flat(), 3));
+    geometry.setAttribute(
+      "color",
+      new THREE.Float32BufferAttribute(mesh.attributes.colors.flat(), 3),
+    );
   }
 
   return geometry;
@@ -71,7 +80,11 @@ function meshGeometry(mesh: IndexedMesh): THREE.BufferGeometry {
 
 function disposeObject(root: THREE.Object3D) {
   root.traverse((object) => {
-    if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
+    if (
+      object instanceof THREE.Mesh ||
+      object instanceof THREE.Line ||
+      object instanceof THREE.Points
+    ) {
       object.geometry.dispose();
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       materials.forEach((material) => {
@@ -83,10 +96,13 @@ function disposeObject(root: THREE.Object3D) {
   });
 }
 
-function makePointCloud(positions: readonly (readonly number[])[], size = 0.12) {
+function makePointCloud(positions: readonly (readonly number[])[], size: number, color: number) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions.flat(), 3));
-  return new THREE.Points(geometry, new THREE.PointsMaterial({ size, sizeAttenuation: true }));
+  return new THREE.Points(
+    geometry,
+    new THREE.PointsMaterial({ color, size, sizeAttenuation: true }),
+  );
 }
 
 function makeCheckerTexture(): THREE.DataTexture {
@@ -119,6 +135,8 @@ function buildLessonScene(
     cullMode: CullMode;
     subdivisions: number;
     advancedState: AdvancedLessonState;
+    /** Line and point color that stays visible on the current theme. */
+    ink: number;
   },
 ): SceneRuntime {
   const root = new THREE.Group();
@@ -138,25 +156,37 @@ function buildLessonScene(
   }
 
   if (id === "vertices") {
-    root.add(makePointCloud(triangleMesh.vertices, 0.22));
+    root.add(makePointCloud(triangleMesh.vertices, 0.22, options.ink));
     const lineGeometry = new THREE.BufferGeometry().setFromPoints(
-      [...triangleMesh.vertices, triangleMesh.vertices[0]].map(([x, y, z]) => new THREE.Vector3(x, y, z)),
+      [...triangleMesh.vertices, triangleMesh.vertices[0]].map(
+        ([x, y, z]) => new THREE.Vector3(x, y, z),
+      ),
     );
-    root.add(new THREE.Line(lineGeometry, new THREE.LineBasicMaterial()));
+    root.add(new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: options.ink })));
   }
 
   if (id === "triangles") {
     const geometry = meshGeometry(triangleMesh);
     root.add(new THREE.Mesh(geometry, new THREE.MeshNormalMaterial({ side: THREE.DoubleSide })));
-    root.add(new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial()));
-    root.add(makePointCloud(triangleMesh.vertices, 0.16));
+    root.add(
+      new THREE.LineSegments(
+        new THREE.WireframeGeometry(geometry),
+        new THREE.LineBasicMaterial({ color: options.ink }),
+      ),
+    );
+    root.add(makePointCloud(triangleMesh.vertices, 0.16, options.ink));
   }
 
   if (id === "indexed-meshes") {
     const geometry = meshGeometry(cubeMesh);
     root.add(new THREE.Mesh(geometry, new THREE.MeshNormalMaterial({ flatShading: true })));
-    root.add(new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial()));
-    root.add(makePointCloud(cubeMesh.vertices, 0.1));
+    root.add(
+      new THREE.LineSegments(
+        new THREE.WireframeGeometry(geometry),
+        new THREE.LineBasicMaterial({ color: options.ink }),
+      ),
+    );
+    root.add(makePointCloud(cubeMesh.vertices, 0.1, options.ink));
   }
 
   if (id === "normals") {
@@ -189,10 +219,12 @@ function buildLessonScene(
   }
 
   if (id === "lighting") {
-    root.add(new THREE.Mesh(
-      new THREE.SphereGeometry(1, 48, 32),
-      new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }),
-    ));
+    root.add(
+      new THREE.Mesh(
+        new THREE.SphereGeometry(1, 48, 32),
+        new THREE.MeshStandardMaterial({ roughness: 0.55, metalness: 0.05 }),
+      ),
+    );
   }
 
   if (id === "animation") {
@@ -229,19 +261,28 @@ function buildLessonScene(
       side: THREE.DoubleSide,
     });
     root.add(new THREE.Mesh(geometry, material));
-    root.add(new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial()));
+    root.add(
+      new THREE.LineSegments(
+        new THREE.WireframeGeometry(geometry),
+        new THREE.LineBasicMaterial({ color: options.ink }),
+      ),
+    );
   }
 
   if (id === "vertex-colors") {
     const geometry = meshGeometry(coloredTriangleMesh);
-    root.add(new THREE.Mesh(
-      geometry,
-      new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
-    ));
-    root.add(new THREE.Points(
-      geometry.clone(),
-      new THREE.PointsMaterial({ size: 0.16, sizeAttenuation: true, vertexColors: true }),
-    ));
+    root.add(
+      new THREE.Mesh(
+        geometry,
+        new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+      ),
+    );
+    root.add(
+      new THREE.Points(
+        geometry.clone(),
+        new THREE.PointsMaterial({ size: 0.16, sizeAttenuation: true, vertexColors: true }),
+      ),
+    );
   }
 
   if (id === "winding") {
@@ -258,15 +299,18 @@ function buildLessonScene(
       group.position.x = x;
       group.scale.setScalar(0.72);
       group.add(new THREE.Mesh(geometry, material));
-      group.add(new THREE.LineSegments(new THREE.WireframeGeometry(geometry), new THREE.LineBasicMaterial()));
+      group.add(
+        new THREE.LineSegments(
+          new THREE.WireframeGeometry(geometry),
+          new THREE.LineBasicMaterial({ color: options.ink }),
+        ),
+      );
 
       const normal = triangleNormal(mesh, 0);
       if (normal) {
-        group.add(new THREE.ArrowHelper(
-          new THREE.Vector3(...normal),
-          new THREE.Vector3(0, -0.16, 0),
-          0.9,
-        ));
+        group.add(
+          new THREE.ArrowHelper(new THREE.Vector3(...normal), new THREE.Vector3(0, -0.16, 0), 0.9),
+        );
       }
 
       materials.push(material);
@@ -291,21 +335,25 @@ function buildLessonScene(
       disposeObject(proceduralRoot);
       proceduralRoot.clear();
       const geometry = meshGeometry(subdividedPlane(segments));
-      proceduralRoot.add(new THREE.Mesh(
-        geometry,
-        new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0, side: THREE.DoubleSide }),
-      ));
-      proceduralRoot.add(new THREE.LineSegments(
-        new THREE.WireframeGeometry(geometry),
-        new THREE.LineBasicMaterial(),
-      ));
+      proceduralRoot.add(
+        new THREE.Mesh(
+          geometry,
+          new THREE.MeshStandardMaterial({ roughness: 0.72, metalness: 0, side: THREE.DoubleSide }),
+        ),
+      );
+      proceduralRoot.add(
+        new THREE.LineSegments(
+          new THREE.WireframeGeometry(geometry),
+          new THREE.LineBasicMaterial({ color: options.ink }),
+        ),
+      );
     };
 
     install(options.subdivisions);
     updateSubdivisions = install;
   }
 
-  const advanced = buildAdvancedLessonScene(id, options.advancedState);
+  const advanced = buildAdvancedLessonScene(id, options.advancedState, options.ink);
   if (advanced) root.add(advanced.root);
 
   return { root, animated, transformTarget, setCullMode, updateSubdivisions, advanced };
@@ -329,7 +377,12 @@ export function ThreeLab() {
   const [subdivisions, setSubdivisions] = useState(DEFAULT_SUBDIVISIONS);
   const [advancedState, setAdvancedState] = useState<AdvancedLessonState>(DEFAULT_ADVANCED_STATE);
 
-  const lesson = useMemo(() => lessons.find((entry) => entry.id === lessonId) ?? lessons[0], [lessonId]);
+  const ink = useShowcaseTheme() === "dark" ? 0xffffff : 0x1f2937;
+
+  const lesson = useMemo(
+    () => lessons.find((entry) => entry.id === lessonId) ?? lessons[0],
+    [lessonId],
+  );
   const stats = useMemo(() => {
     if (lessonId === "procedural") {
       return [
@@ -419,9 +472,8 @@ export function ThreeLab() {
     if (!viewport) return;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c111a);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     viewport.appendChild(renderer.domElement);
@@ -446,7 +498,7 @@ export function ThreeLab() {
     directional.position.set(3, 4, 2);
     scene.add(ambient, directional);
 
-    const grid = new THREE.GridHelper(8, 16);
+    const grid = viewportGrid(8, 16);
     grid.position.y = -1.75;
     scene.add(grid);
 
@@ -463,6 +515,7 @@ export function ThreeLab() {
         cullMode: cullModeRef.current,
         subdivisions: subdivisionsRef.current,
         advancedState: advancedStateRef.current,
+        ink,
       });
       lessonRoot.add(runtime.root);
       runtimeRef.current = runtime;
@@ -531,158 +584,288 @@ export function ThreeLab() {
       renderer.domElement.remove();
       runtimeRef.current = null;
     };
-  }, [lessonId]);
+  }, [lessonId, ink]);
 
   return (
-    <section className="lab-shell" aria-label="Interactive 3D fundamentals lab">
-      <nav className="lesson-nav" aria-label="3D lessons">
-        {lessons.map((entry) => (
-          <button
-            key={entry.id}
-            type="button"
-            className={entry.id === lessonId ? "lesson-button active" : "lesson-button"}
-            onClick={() => setLessonId(entry.id)}
+    <Surface aria-label="Interactive 3D fundamentals lab">
+      <SurfaceContent className="grid grid-cols-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_20rem]">
+        <div className="lg:hidden">
+          <Pick
+            label="Lesson"
+            value={lessonId}
+            onChange={(event) => setLessonId(event.target.value as LessonId)}
           >
-            <span>{entry.number}</span>
-            <strong>{entry.title}</strong>
-          </button>
-        ))}
-      </nav>
+            {lessons.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {entry.title}
+              </option>
+            ))}
+          </Pick>
+        </div>
+        <nav
+          className="hidden max-h-[46rem] content-start gap-0.5 overflow-y-auto lg:grid"
+          aria-label="3D lessons"
+        >
+          {lessons.map((entry) => (
+            <Button
+              key={entry.id}
+              size="sm"
+              variant={entry.id === lessonId ? "secondary" : "ghost"}
+              className="h-auto justify-start py-2 text-left whitespace-normal"
+              aria-pressed={entry.id === lessonId}
+              onClick={() => setLessonId(entry.id)}
+            >
+              {entry.title}
+            </Button>
+          ))}
+        </nav>
 
-      <div className="workspace">
-        <div className="viewport-panel">
-          <div className="viewport-heading">
-            <div>
-              <p className="eyebrow">{lesson.number} / interactive example</p>
-              <h2>{lesson.title}</h2>
-            </div>
-            <p>{lesson.summary}</p>
+        <div className="grid min-w-0 content-start gap-4">
+          <div>
+            <h2 className="text-lg font-medium">{lesson.title}</h2>
+            <p className="text-sm text-muted-foreground">{lesson.summary}</p>
           </div>
-          <div ref={viewportRef} className="viewport" aria-label={`Interactive 3D view for ${lesson.title}`} />
+          <div
+            ref={viewportRef}
+            role="group"
+            className={cn(viewportClass, "[&_canvas]:size-full")}
+            aria-label={`Interactive 3D view for ${lesson.title}`}
+          />
 
           {lessonId === "transforms" && (
-            <div className="controls-grid" aria-label="Transform controls">
-              <PrecisionRange label="Rotate Y" value={transform.rotateY} min={-180} max={180} unit="°"
-                onChange={(rotateY) => setTransform((current) => ({ ...current, rotateY }))} />
-              <PrecisionRange label="Scale" value={transform.scale} min={0.3} max={2} step={0.1} unit="×"
-                onChange={(scale) => setTransform((current) => ({ ...current, scale }))} />
-              <PrecisionRange label="Lift Y" value={transform.lift} min={-0.8} max={1} step={0.1}
-                onChange={(lift) => setTransform((current) => ({ ...current, lift }))} />
-              <button type="button" className="secondary-button" onClick={() => setTransform(DEFAULT_TRANSFORM)}>Reset transform</button>
+            <div
+              className="grid items-end gap-5 sm:grid-cols-2 xl:grid-cols-3"
+              role="group"
+              aria-label="Transform controls"
+            >
+              <PrecisionRange
+                label="Rotate Y"
+                value={transform.rotateY}
+                min={-180}
+                max={180}
+                unit="°"
+                onChange={(rotateY) => setTransform((current) => ({ ...current, rotateY }))}
+              />
+              <PrecisionRange
+                label="Scale"
+                value={transform.scale}
+                min={0.3}
+                max={2}
+                step={0.1}
+                unit="×"
+                onChange={(scale) => setTransform((current) => ({ ...current, scale }))}
+              />
+              <PrecisionRange
+                label="Lift Y"
+                value={transform.lift}
+                min={-0.8}
+                max={1}
+                step={0.1}
+                onChange={(lift) => setTransform((current) => ({ ...current, lift }))}
+              />
+              <Button
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => setTransform(DEFAULT_TRANSFORM)}
+              >
+                Reset transform
+              </Button>
             </div>
           )}
 
           {lessonId === "projection" && (
-            <div className="segmented" aria-label="Projection mode">
-              <button type="button" className={projection === "perspective" ? "active" : ""} onClick={() => setProjection("perspective")}>Perspective</button>
-              <button type="button" className={projection === "orthographic" ? "active" : ""} onClick={() => setProjection("orthographic")}>Orthographic</button>
-            </div>
+            <Choice
+              label="Projection mode"
+              value={projection}
+              options={[
+                { value: "perspective", label: "Perspective" },
+                { value: "orthographic", label: "Orthographic" },
+              ]}
+              onChange={setProjection}
+            />
           )}
 
           {lessonId === "animation" && (
-            <button type="button" className="secondary-button animation-toggle" onClick={() => setAnimationEnabled((value) => !value)}>
+            <Button
+              variant="outline"
+              className="justify-self-start"
+              onClick={() => setAnimationEnabled((value) => !value)}
+            >
               {animationEnabled ? "Pause animation" : "Resume animation"}
-            </button>
+            </Button>
           )}
 
           {lessonId === "winding" && (
-            <div className="segmented" aria-label="Back-face culling mode">
-              <button type="button" className={cullMode === "front" ? "active" : ""} onClick={() => setCullMode("front")}>Front faces only</button>
-              <button type="button" className={cullMode === "double" ? "active" : ""} onClick={() => setCullMode("double")}>Double-sided</button>
-            </div>
+            <Choice
+              label="Back-face culling mode"
+              value={cullMode}
+              options={[
+                { value: "front", label: "Front faces only" },
+                { value: "double", label: "Double-sided" },
+              ]}
+              onChange={setCullMode}
+            />
           )}
 
           {lessonId === "procedural" && (
-            <div className="controls-grid procedural-controls" aria-label="Subdivision controls">
-              <PrecisionRange label="Segments" integer value={subdivisions} min={1} max={16}
-                onChange={setSubdivisions} />
-              <div className="mesh-readout">
-                <strong>{(subdivisions + 1) ** 2}</strong> vertices · <strong>{2 * subdivisions ** 2}</strong> triangles
-              </div>
+            <div
+              className="grid items-end gap-5 sm:grid-cols-2 xl:grid-cols-3"
+              role="group"
+              aria-label="Subdivision controls"
+            >
+              <PrecisionRange
+                label="Segments"
+                integer
+                value={subdivisions}
+                min={1}
+                max={16}
+                onChange={setSubdivisions}
+              />
             </div>
           )}
 
           {lessonId === "matrix-composition" && (
-            <div className="controls-grid" aria-label="Matrix composition controls">
-              <PrecisionRange label="Rotation Y" value={advancedState.matrixAngle} min={-180} max={180} unit="°"
-                onChange={(matrixAngle) => updateAdvanced({ matrixAngle })} />
-              <div className="mesh-readout"><strong>T × R × S</strong> explicit model matrix</div>
+            <div
+              className="grid items-end gap-5 sm:grid-cols-2 xl:grid-cols-3"
+              role="group"
+              aria-label="Matrix composition controls"
+            >
+              <PrecisionRange
+                label="Rotation Y"
+                value={advancedState.matrixAngle}
+                min={-180}
+                max={180}
+                unit="°"
+                onChange={(matrixAngle) => updateAdvanced({ matrixAngle })}
+              />
             </div>
           )}
 
           {lessonId === "hierarchy" && (
-            <div className="controls-grid" aria-label="Hierarchy controls">
-              <PrecisionRange label="Parent angle" value={advancedState.hierarchyAngle} min={-110} max={110} unit="°"
-                onChange={(hierarchyAngle) => updateAdvanced({ hierarchyAngle })} />
-              <div className="mesh-readout"><strong>parent world × child local</strong></div>
+            <div
+              className="grid items-end gap-5 sm:grid-cols-2 xl:grid-cols-3"
+              role="group"
+              aria-label="Hierarchy controls"
+            >
+              <PrecisionRange
+                label="Parent angle"
+                value={advancedState.hierarchyAngle}
+                min={-110}
+                max={110}
+                unit="°"
+                onChange={(hierarchyAngle) => updateAdvanced({ hierarchyAngle })}
+              />
             </div>
           )}
 
           {lessonId === "keyframes" && (
-            <div className="controls-grid" aria-label="Keyframe controls">
-              <PrecisionRange label="Time" value={advancedState.keyframeTime} min={0} max={2}
-                step={0.01} unit="s" disabled={advancedState.keyframePlaying}
-                onChange={(keyframeTime) => updateAdvanced({ keyframeTime })} />
-              <div className="segmented" aria-label="Keyframe interpolation">
-                <button type="button" className={advancedState.keyframeInterpolation === "linear" ? "active" : ""} onClick={() => updateAdvanced({ keyframeInterpolation: "linear" })}>Linear</button>
-                <button type="button" className={advancedState.keyframeInterpolation === "smooth" ? "active" : ""} onClick={() => updateAdvanced({ keyframeInterpolation: "smooth" })}>Smooth</button>
-              </div>
-              <button type="button" className="secondary-button" onClick={() => updateAdvanced({ keyframePlaying: !advancedState.keyframePlaying })}>
+            <div
+              className="grid items-end gap-5 sm:grid-cols-2 xl:grid-cols-3"
+              role="group"
+              aria-label="Keyframe controls"
+            >
+              <PrecisionRange
+                label="Time"
+                value={advancedState.keyframeTime}
+                min={0}
+                max={2}
+                step={0.01}
+                unit="s"
+                disabled={advancedState.keyframePlaying}
+                onChange={(keyframeTime) => updateAdvanced({ keyframeTime })}
+              />
+              <Choice
+                label="Keyframe interpolation"
+                value={advancedState.keyframeInterpolation}
+                options={[
+                  { value: "linear", label: "Linear" },
+                  { value: "smooth", label: "Smooth" },
+                ]}
+                onChange={(keyframeInterpolation) => updateAdvanced({ keyframeInterpolation })}
+              />
+              <Button
+                variant="outline"
+                className="justify-self-start"
+                onClick={() => updateAdvanced({ keyframePlaying: !advancedState.keyframePlaying })}
+              >
                 {advancedState.keyframePlaying ? "Pause clip" : "Play clip"}
-              </button>
+              </Button>
             </div>
           )}
 
           {lessonId === "quaternions" && (
-            <div className="controls-grid" aria-label="Rotation interpolation controls">
-              <PrecisionRange label="Endpoint interpolation" value={advancedState.rotationT * 100}
-                min={0} max={100} step={1} unit="%"
-                onChange={(percent) => updateAdvanced({ rotationT: percent / 100 })} />
-              <div className="mesh-readout"><strong>Euler XYZ</strong> left · <strong>SLERP</strong> right</div>
+            <div
+              className="grid items-end gap-5 sm:grid-cols-2 xl:grid-cols-3"
+              role="group"
+              aria-label="Rotation interpolation controls"
+            >
+              <PrecisionRange
+                label="Endpoint interpolation"
+                value={advancedState.rotationT * 100}
+                min={0}
+                max={100}
+                step={1}
+                unit="%"
+                onChange={(percent) => updateAdvanced({ rotationT: percent / 100 })}
+              />
             </div>
           )}
 
           {lessonId === "skinning" && (
-            <div className="controls-grid" aria-label="Skeleton controls">
-              <PrecisionRange label="Middle joint bend" value={advancedState.skeletonBend} min={-80} max={80} unit="°"
-                onChange={(skeletonBend) => updateAdvanced({ skeletonBend })} />
-              <div className="mesh-readout"><strong>3 joints</strong> with blended vertex weights</div>
+            <div
+              className="grid items-end gap-5 sm:grid-cols-2 xl:grid-cols-3"
+              role="group"
+              aria-label="Skeleton controls"
+            >
+              <PrecisionRange
+                label="Middle joint bend"
+                value={advancedState.skeletonBend}
+                min={-80}
+                max={80}
+                unit="°"
+                onChange={(skeletonBend) => updateAdvanced({ skeletonBend })}
+              />
             </div>
           )}
 
           {lessonId === "gltf-animation" && (
-            <button type="button" className="secondary-button animation-toggle" onClick={() => updateAdvanced({ gltfPlaying: !advancedState.gltfPlaying })}>
+            <Button
+              variant="outline"
+              className="justify-self-start"
+              onClick={() => updateAdvanced({ gltfPlaying: !advancedState.gltfPlaying })}
+            >
               {advancedState.gltfPlaying ? "Pause glTF clip" : "Resume glTF clip"}
-            </button>
+            </Button>
           )}
         </div>
 
-        <aside className="lesson-copy">
-          <section>
-            <p className="eyebrow">Concept</p>
-            <p className="explanation">{lesson.explanation}</p>
-          </section>
-          <section className="notice">
-            <strong>What to notice</strong>
+        <aside
+          aria-label="Lesson notes"
+          className="grid min-w-0 content-start gap-5 lg:col-start-2 xl:col-start-auto"
+        >
+          <p className="text-sm leading-6">{lesson.explanation}</p>
+          <Note title="Try this">
             <p>{lesson.notice}</p>
-          </section>
-          <section>
-            <p className="eyebrow">Data inspector</p>
-            <dl className="stats">
-              {stats.map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-          <section className="mapping">
-            <div><span>Three.js</span><code>{lesson.three}</code></div>
-            <div><span>Rust</span><code>{lesson.rust}</code></div>
-          </section>
+          </Note>
+          <Facts facts={stats.map(([label, value]) => ({ label, value }))} />
+          <Note title="In code">
+            <p>
+              Three.js: <code className="text-foreground">{lesson.three}</code>
+            </p>
+            <p>
+              Rust: <code className="text-foreground">{lesson.rust}</code>
+            </p>
+          </Note>
+          {lesson.more ? (
+            <Link
+              className="text-sm font-medium text-primary underline underline-offset-4"
+              href={`/${lesson.more.path}`}
+            >
+              {lesson.more.label}
+            </Link>
+          ) : null}
         </aside>
-      </div>
-    </section>
+      </SurfaceContent>
+    </Surface>
   );
 }
