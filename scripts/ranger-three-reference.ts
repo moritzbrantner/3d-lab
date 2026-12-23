@@ -1,32 +1,28 @@
-// #141 manual reference run: the published asset-tooling Ranger bundle in plain three.js
+// #141 manual reference run: a published asset-tooling humanoid bundle in plain three.js
 // (GLTFLoader, AnimationMixer, SkeletonUtils.clone) versus the existing 3d-lab candidate
 // (`adaptImportedCharacterBundle` / `adaptImportedItemBundle` / `attach`). Measures only; it
 // adds no candidate capability and is not part of routine CI.
 //
-//   gh release download humanoid-ranger-male -R moritzbrantner/asset-tooling -p humanoid.ranger.male.tar -p export.ref.json -D target --clobber
-//   bun scripts/ranger-three-reference.ts target/humanoid.ranger.male.tar [target/ranger-three-reference]
+//   bun scripts/fetch-humanoid-acceptance.ts target/humanoid-rolling
+//   bun scripts/ranger-three-reference.ts [target/humanoid-rolling] [target/ranger-three-reference]
 //
 // Writes `reference.json` (sampled transforms, vertices and differences) and one same-camera
 // side-by-side screenshot per pose. A candidate operation that fails is recorded `unsupported`.
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const tarPath = process.argv[2];
-if (!tarPath) throw Error("usage: bun scripts/ranger-three-reference.ts <humanoid.ranger.male.tar> [output-dir]");
+const inputs = resolve(process.argv[2] ?? "target/humanoid-rolling");
 const output = resolve(process.argv[3] ?? "target/ranger-three-reference");
-const bundleDir = resolve(output, "bundle");
-await rm(bundleDir, { recursive: true, force: true });
+// The body's full bundle with the equipment release's sword and shield merged in.
+const bundleDir = resolve(inputs, "full");
 await mkdir(resolve(output, "screenshots"), { recursive: true });
-await mkdir(bundleDir, { recursive: true });
-const untar = Bun.spawnSync(["tar", "-xf", resolve(tarPath), "-C", bundleDir]);
-if (untar.exitCode !== 0) throw Error(`tar failed: ${untar.stderr}`);
 const manifest = JSON.parse(await readFile(resolve(bundleDir, "manifest.json"), "utf8"));
-const exportRef = JSON.parse(await readFile(resolve(bundleDir, "export.ref.json"), "utf8").catch(() => "null"));
+const acquisition = JSON.parse(await readFile(resolve(inputs, "acquisition.json"), "utf8"));
 
-const CHARACTER = "humanoid.ranger.male";
+const CHARACTER = "humanoid.body.male";
 const EQUIPMENT = [
   { socket: "hand_r.weapon", key: "equipment.sword.arming" },
   { socket: "hand_l.shield", key: "equipment.shield.heater" },
@@ -38,7 +34,8 @@ const POSES = [
   { id: "Sword_Regular_C@0.65", clip: "Sword_Regular_C", time: 0.65 },
   { id: "Idle_Shield_Loop@0.5", clip: "Idle_Shield_Loop", time: 0.5 },
 ];
-const VERTEX_MESHES = ["Male_Ranger_Body", "Male_Ranger_Head_Hood", "Male_Ranger_Feet_Boots", "SuperHero_Male"];
+// Names as three.js gives them: it drops the dots of `body.torso`.
+const VERTEX_MESHES = ["bodytorso", "bodyhands", "bodyfeet", "SuperHero_Male"];
 
 const within = (base: string, path: string) => path.startsWith(base.endsWith(sep) ? base : base + sep);
 const pageHtml = `<!doctype html><html><head><style>
@@ -92,8 +89,17 @@ try {
     };
 
     // Reference: plain three.js, the way a consumer would load the bundle.
-    const loader = new GLTFLoader();
+    // The release ships KTX2 textures; both sides decode them with the same transcoder.
+    const { KTX2Loader } = await import("three/examples/jsm/loaders/KTX2Loader.js");
+    const transcoderPath = "/node_modules/three/examples/jsm/libs/basis/";
+    const probe = new THREE.WebGLRenderer();
+    const textures = { renderer: { configureTextureLoader: (ktx2: any) => ktx2.detectSupport(probe) }, transcoderPath };
+    const loader = new GLTFLoader().setKTX2Loader(new KTX2Loader().setTranscoderPath(transcoderPath).detectSupport(probe));
     const character = await loader.loadAsync(`/bundle/${entry(CHARACTER).path}`);
+    // The clips are entries of their own, one per family; three.js binds their tracks by joint name.
+    for (const family of manifest.assets.filter((asset: any) => asset.key === `${CHARACTER}.clips`)) {
+      character.animations.push(...(await loader.loadAsync(`/bundle/${family.path}`)).animations);
+    }
     const items = Object.fromEntries(await Promise.all(EQUIPMENT.map(async (e: any) => [e.key, await loader.loadAsync(`/bundle/${entry(e.key).path}`)])));
     const referenceInstance = () => {
       const root = cloneSkeleton(character.scene);
@@ -111,11 +117,11 @@ try {
 
     // Candidate: the existing 3d-lab imported-character path, unchanged.
     const candidate: any = { status: "supported" };
-    try { candidate.asset = await module.adaptImportedCharacterBundle({ manifest, key: CHARACTER, readResource }); }
+    try { candidate.asset = await module.adaptImportedCharacterBundle({ manifest, key: CHARACTER, readResource }, textures); }
     catch (error) { candidate.status = "unsupported"; candidate.error = `adaptImportedCharacterBundle: ${message(error)}`; }
     candidate.items = {};
     for (const e of EQUIPMENT as any[]) {
-      try { candidate.items[e.key] = await module.adaptImportedItemBundle({ manifest, key: e.key, readResource }); }
+      try { candidate.items[e.key] = await module.adaptImportedItemBundle({ manifest, key: e.key, readResource }, textures); }
       catch (error) { candidate.items[e.key] = { unsupported: `adaptImportedItemBundle(${e.key}): ${message(error)}` }; }
     }
     const candidateInstance = () => {
@@ -147,7 +153,7 @@ try {
       const vertices: Record<string, any[]> = {};
       for (const name of VERTEX_MESHES) {
         const mesh = meshes.find(m => m.name === name);
-        if (!mesh) continue;
+        if (!mesh) throw Error(`no mesh ${name}`);
         const count = mesh.geometry.attributes.position.count;
         vertices[name] = [0, Math.floor(count / 3), Math.floor((2 * count) / 3), count - 1].map(index => ({ index, world: mesh.getVertexPosition(index, new THREE.Vector3()).applyMatrix4(mesh.matrixWorld).toArray() }));
       }
@@ -190,7 +196,7 @@ try {
         return { candidateFirst: first, candidateAgain: again, candidateOther: other, referenceFirst: measure(r1.root, r1.attached), referenceOther: measure(r2.root, r2.attached) };
       },
       sample(pose: any) {
-        document.getElementById("pose")!.textContent = `humanoid.ranger.male (rolling) — ${pose.id} (sword on hand_r.weapon, shield on hand_l.shield)`;
+        document.getElementById("pose")!.textContent = `humanoid.body.male (rolling) — ${pose.id} (sword on hand_r.weapon, shield on hand_l.shield)`;
         current.ref?.root.removeFromParent(); current.cand?.instance.dispose();
         const clip = pose.clip ? character.animations.find((c: any) => c.name === pose.clip) : undefined;
         if (pose.clip && !clip) throw Error(`reference has no clip ${pose.clip}`);
@@ -248,8 +254,8 @@ try {
   const report = {
     reference: `three.js r${setup.threeRevision} GLTFLoader + AnimationMixer + SkeletonUtils.clone`,
     candidate: "3d-lab packages/renderer/imported-character.js (adaptImportedCharacterBundle, adaptImportedItemBundle, attach, seek)",
-    release: "moritzbrantner/asset-tooling humanoid-ranger-male (rolling)",
-    bundle: { tar: resolve(tarPath), tarSha256: new Bun.CryptoHasher("sha256").update(await readFile(resolve(tarPath))).digest("hex"), profile: manifest.profile, exportRef, character: entryForReport(CHARACTER), equipment: EQUIPMENT.map(e => entryForReport(e.key)) },
+    release: "moritzbrantner/asset-tooling humanoid-body-male (rolling)",
+    bundle: { tars: acquisition.files.filter((file: any) => file.file.endsWith(".tar")), profile: manifest.profile, character: entryForReport(CHARACTER), equipment: EQUIPMENT.map(e => entryForReport(e.key)) },
     ...setup, samples, instances, pageErrors,
   };
   await writeFile(resolve(output, "reference.json"), JSON.stringify(report, null, 2) + "\n");

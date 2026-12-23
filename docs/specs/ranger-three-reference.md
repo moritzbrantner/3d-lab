@@ -9,6 +9,10 @@ wait on this; asset-tooling Atlas 7.1.1 keeps 3d-lab's character runtime histori
 
 ## Identities
 
+The recorded observations below used the ready-dressed Ranger figure, which asset-tooling retires
+([asset-tooling #1285](https://github.com/moritzbrantner/asset-tooling/issues/1285)). A rerun uses the
+generic male body, which has the same rig, sockets and clips.
+
 - Character: the rolling asset-tooling release
   [`humanoid-ranger-male`](https://github.com/moritzbrantner/asset-tooling/releases/tag/humanoid-ranger-male)
   (Atlas Decision 7.1.5; assets are replaced in place). Last run on its
@@ -25,14 +29,14 @@ wait on this; asset-tooling Atlas 7.1.1 keeps 3d-lab's character runtime histori
 ## Rerun
 
 ```sh
-gh release download humanoid-ranger-male -R moritzbrantner/asset-tooling -p humanoid.ranger.male.tar -p export.ref.json -D target --clobber
-bun scripts/ranger-three-reference.ts target/humanoid.ranger.male.tar
+bun scripts/fetch-humanoid-acceptance.ts target/humanoid-rolling
+bun scripts/ranger-three-reference.ts target/humanoid-rolling
 ```
 
-Manual/local only; routine CI does not fetch the release and the bundle is not committed.
-The release changes in place, so keep a local copy of the tar when a fixed input is needed;
-`reference.json` records its sha256. The run uses the review tar (PNG textures, no meshopt);
-the release's per-entry KTX2/meshopt downloads are not exercised.
+Manual/local only; routine CI does not run it and the bundles are not committed. The releases
+change in place, so keep a local copy of the folder when a fixed input is needed;
+`reference.json` records the tars' sha256. The run uses the full bundles (KTX2 textures, no
+meshopt); the per-entry meshopt downloads are covered by the compressed-bundle acceptance.
 Output in `target/ranger-three-reference/`: `reference.json` (joint and socket world
 matrices, 16 deformed vertices across four skinned meshes, clip durations, material
 summaries, numeric differences) and `screenshots/<pose>.png` (same camera at about 6 m,
@@ -59,6 +63,10 @@ in every pose.
 | Item materials | **gap** | `adaptImportedItemBundle` keeps base color but drops authored `metallicFactor`/`roughnessFactor` (all items render roughness 0.86, metalness 0.02); the steel blade and iron rim/boss look matte and lighter than the reference |
 
 No tested candidate operation was `unsupported`.
+
+Rerun on 2026-12-23 with `humanoid-body-male` and `humanoid-equipment` (three.js r187): character
+and both items supported, all 8 poses within 7.0e-7 m per joint and 7.2e-7 m per sampled vertex.
+Item materials were not judged again.
 
 ## Gaps and owners
 

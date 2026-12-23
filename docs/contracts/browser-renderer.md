@@ -231,7 +231,7 @@ stays the consumer's choice.
 
 A character also takes every `<key>.clips/<family>` entry of the same manifest, in
 manifest order (asset-tooling #775: a rigged clip library with the skeleton's nodes and
-one clip family, no mesh; the Ranger's `default` carries no clips of its own). Their
+one clip family, no mesh; a humanoid's `default` carries no clips of its own). Their
 declared resources are read once each, and their clips bind to the character by unique
 authored node name with the same rules as the compressed path's shared clips below. The
 provenance `sha256` then also covers the libraries' entry hashes. Items never read clip
@@ -287,8 +287,8 @@ shared geometry, materials and textures; instances own cloned skeleton resources
 
 `bun test packages/renderer` includes an offline real meshopt sword and name-binding
 regressions. The existing renderer Chromium workflow explicitly acquires the rolling
-Ranger, then runs `scripts/compressed-bundle-browser-acceptance.ts`: default and knight
-entries, all shared clips against plain Three.js, texture decoding, equipment, disposal,
+generic male body, then runs `scripts/compressed-bundle-browser-acceptance.ts`: default and
+light-skin entries, all shared clips against plain Three.js, texture decoding, equipment, disposal,
 and measured full-versus-compact transfer and first-frame observations. The inputs'
 actual hashes, browser/network settings and screenshots are retained as evidence.
 These timings are observations of the controlled workload, not a production latency SLA.
@@ -375,4 +375,4 @@ Three.js WebGLRenderer used by this adapter. Consumers can configure Three.js's
 renderer or duplicating GPU capability detection. Callers retain loader ownership,
 transcoder paths, workers and disposal; this method exposes no renderer handle and
 adds no decoder or asset pipeline. Existing frame/material APIs are unchanged.
-MMORPG #272 consumes this hook for the rolling Ranger's Basis textures.
+MMORPG #272 consumes this hook for the rolling humanoids' Basis textures.

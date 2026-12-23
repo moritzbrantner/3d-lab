@@ -1,12 +1,12 @@
 // Explicit real-release acceptance tier; acquire inputs first, then run offline:
-// bun scripts/compressed-bundle-browser-acceptance.ts target/ranger-rolling [output]
-// Input: full/manifest.json and compact/humanoid-ranger-male.index.json plus declared files.
+// bun scripts/compressed-bundle-browser-acceptance.ts target/humanoid-rolling [output]
+// Input: full/manifest.json and compact/humanoid-body-male.index.json plus declared files.
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 const root = resolve(fileURLToPath(new URL("../", import.meta.url)));
-const inputs = resolve(process.argv[2] ?? "target/ranger-rolling");
+const inputs = resolve(process.argv[2] ?? "target/humanoid-rolling");
 const output = resolve(process.argv[3] ?? "target/compressed-bundle-acceptance");
 await mkdir(output, { recursive: true });
 const server = Bun.serve({
@@ -16,7 +16,7 @@ const server = Bun.serve({
     const url = new URL(request.url);
     if (url.pathname === "/") {
       return new Response(
-        '<!doctype html><canvas width="640" height="480" aria-label="Rolling Ranger"></canvas>',
+        '<!doctype html><canvas width="640" height="480" aria-label="Rolling humanoid"></canvas>',
         { headers: { "Content-Type": "text/html" } },
       );
     }
@@ -45,7 +45,7 @@ const results = [];
 try {
   // Paired cold contexts: 40 ms latency, 10 Mbit/s download. Each includes codecs,
   // WASM and first render, not only the asset request. No public services here.
-  for (const mode of ["full", "compact", "compact-knight"] as const) {
+  for (const mode of ["full", "compact", "compact-light-skin"] as const) {
     const context = await browser.newContext({ viewport: { width: 640, height: 480 } });
     const page = await context.newPage();
     const errors: string[] = [];
@@ -117,7 +117,7 @@ try {
       const compact = mode !== "full";
       const prefix = `/assets/${compact ? "compact" : "full"}/`;
       const index = await (
-        await fetch(prefix + (compact ? "humanoid-ranger-male.index.json" : "manifest.json"))
+        await fetch(prefix + (compact ? "humanoid-body-male.index.json" : "manifest.json"))
       ).json();
       const readResource = async (path: string) => {
         const response = await fetch(prefix + path);
@@ -128,8 +128,8 @@ try {
       };
       const source = {
         manifest: index,
-        key: "humanoid.ranger.male",
-        variant: mode === "compact-knight" ? "outfit.knight" : "default",
+        key: "humanoid.body.male",
+        variant: mode === "compact-light-skin" ? "skin.light" : "default",
         readResource,
       };
       const progress: any[] = [];
@@ -162,11 +162,11 @@ try {
       );
       check(
         materials.some((material) => material.map?.image?.width > 0),
-        "Ranger base colour textures must decode",
+        "humanoid base colour textures must decode",
       );
       check(
         materials.some((material) => material.normalMap?.image?.width > 0),
-        "Ranger normal maps must decode",
+        "humanoid normal maps must decode",
       );
       const required = [
         "Idle_Loop",
@@ -195,7 +195,7 @@ try {
       a.transition("Idle_Loop", 0.2);
       a.advance(0.3);
       const itemAssets: any[] = [];
-      if (mode !== "compact-knight") {
+      if (mode !== "compact-light-skin") {
         const sockets = (
           (await module.readBundleAttachment({ ...source, name: "humanoid-sockets" })) as any
         ).sockets;
@@ -244,7 +244,7 @@ try {
           visible++;
         }
       }
-      check(visible > 500, "Ranger must render visibly");
+      check(visible > 500, "humanoid must render visibly");
       check(
         progress.every(
           (p, i) =>
@@ -312,7 +312,7 @@ try {
         try {
           const loader = new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
           const reference = await loader.loadAsync(
-            prefix + `humanoid.ranger.male.${source.variant}.gltf`,
+            prefix + `humanoid.body.male.${source.variant}.gltf`,
           );
           const clips = (await loader.loadAsync(prefix + index.clips.file)).animations;
           const mixer = new THREE.AnimationMixer(reference.scene);
@@ -350,7 +350,7 @@ try {
       }
 
       let failureCleanup = null;
-      if (compact && mode !== "compact-knight") {
+      if (compact && mode !== "compact-light-skin") {
         // Reject after successful geometry/texture decode: no clips, not a network failure.
         const malformed = {
           ...index,

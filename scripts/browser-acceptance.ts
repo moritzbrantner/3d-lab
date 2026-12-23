@@ -1,5 +1,5 @@
 // Candidate-only functional browser acceptance: `bun run test:browser [output-root]`.
-// Builds the imported-character WASM once, fetches the rolling Ranger inputs once, then runs every
+// Builds the imported-character WASM once, fetches the rolling humanoid inputs once, then runs every
 // Chromium acceptance in sequence. A new acceptance is a new entry in `steps`, not a workflow edit.
 import { resolve } from "node:path";
 
@@ -13,8 +13,8 @@ const steps: [label: string, command: string[]][] = [
   ["inspection character", ["bun", "scripts/inspection-character-browser-acceptance.ts", out("inspection-character-browser-acceptance")]],
   ["bundle character", ["bun", "scripts/bundle-character-browser-acceptance.ts", out("bundle-character-browser-acceptance")]],
   ["rigid character", ["bun", "scripts/rigid-character-browser-acceptance.ts", out("rigid-character-browser-acceptance")]],
-  ["fetch rolling Ranger inputs", ["bun", "scripts/fetch-ranger-acceptance.ts", out("ranger-rolling")]],
-  ["compressed Ranger bundle", ["bun", "scripts/compressed-bundle-browser-acceptance.ts", out("ranger-rolling"), out("compressed-bundle-acceptance")]],
+  ["fetch rolling humanoid inputs", ["bun", "scripts/fetch-humanoid-acceptance.ts", out("humanoid-rolling")]],
+  ["compressed humanoid bundle", ["bun", "scripts/compressed-bundle-browser-acceptance.ts", out("humanoid-rolling"), out("compressed-bundle-acceptance")]],
 ];
 
 for (const [label, command] of steps) {
