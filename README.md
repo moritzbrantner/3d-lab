@@ -99,7 +99,7 @@ bun install
 bun run test:browser   # every Chromium acceptance in sequence (needs Playwright Chromium + the WASM toolchain)
 ```
 
-`bun run test:browser [output-root]` (`scripts/browser-acceptance.ts`) builds the WASM bridge once, fetches the rolling Ranger inputs once and runs the presentation smoke and all character/bundle acceptances; CI runs it as the `browser-acceptance` job. Add new functional browser acceptance there, not to the timing workflow.
+`bun run test:browser [output-root]` (`scripts/browser-acceptance.ts`) builds the WASM bridge once, fetches the rolling humanoid inputs once and runs the presentation smoke and all character/bundle acceptances; CI runs it as the `browser-acceptance` job. Add new functional browser acceptance there, not to the timing workflow.
 
 The renderer receives explicit view/projection and model matrices. It must not become an alternate authority for camera, transform, simulation, placement, or physics semantics.
 
@@ -120,7 +120,7 @@ uses the real Khronos **Fox** asset, deterministic poses and a Three.js
 ([#87](https://github.com/moritzbrantner/3d-lab/issues/87)).
 That demonstrates this **browser library capability**, not approved humanoid
 visual quality or normal-gameplay integration in a consumer.
-The published asset-tooling Ranger is compared against plain three.js in the
+A published asset-tooling humanoid is compared against plain three.js in the
 [Ranger three.js reference](docs/specs/ranger-three-reference.md) (manual run, #141).
 
 Native `wgpu` submission of the same imported skins is still
