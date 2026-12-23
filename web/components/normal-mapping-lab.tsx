@@ -4,7 +4,7 @@ import { PrecisionRange } from "./PrecisionRange";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { deriveTangents, uvQuadMesh } from "@/lib/mesh";
-import styles from "./normal-mapping-lab.module.css";
+import { Check, Facts, Lab, Note, Notes, viewportClass } from "./lab";
 
 function createNormalMap(): THREE.DataTexture {
   const size = 64;
@@ -55,19 +55,27 @@ export function NormalMappingLab() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c111a);
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
     camera.position.set(0, 0.15, 3.7);
 
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(uvQuadMesh.vertices.flat(), 3));
-    geometry.setAttribute("normal", new THREE.Float32BufferAttribute(uvQuadMesh.attributes?.normals?.flat() ?? [], 3));
-    geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvQuadMesh.attributes?.uvs?.flat() ?? [], 2));
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(uvQuadMesh.vertices.flat(), 3),
+    );
+    geometry.setAttribute(
+      "normal",
+      new THREE.Float32BufferAttribute(uvQuadMesh.attributes?.normals?.flat() ?? [], 3),
+    );
+    geometry.setAttribute(
+      "uv",
+      new THREE.Float32BufferAttribute(uvQuadMesh.attributes?.uvs?.flat() ?? [], 2),
+    );
     geometry.setAttribute("tangent", new THREE.Float32BufferAttribute(tangents.flat(), 4));
     geometry.setIndex([...uvQuadMesh.indices]);
 
@@ -151,66 +159,72 @@ export function NormalMappingLab() {
     if (basisRef.current) basisRef.current.visible = showBasis;
   }, [showBasis]);
 
+  const vector = (values: readonly number[]) => `[${values.join(", ")}]`;
   return (
-    <section className={styles.lab} aria-labelledby="normal-mapping-heading">
-      <div className={styles.viewportPanel}>
-        <div className={styles.headingRow}>
-          <div>
-            <p className="eyebrow">Tangent-space shading</p>
-            <h2 id="normal-mapping-heading">The surface stays flat. Only the lighting normal changes.</h2>
-          </div>
-          <p>
-            The geometry supplies normal, tangent, handedness, and UVs. The normal map supplies a local direction that is transformed through that basis.
-          </p>
-        </div>
-        <canvas ref={canvasRef} className={styles.canvas} aria-label="Flat quad shaded with a procedural tangent-space normal map" />
-        <div className={styles.controls}>
-          <PrecisionRange label="Normal strength" value={strength} min={0} max={2}
-            step={0.05} onChange={setStrength} />
-          <label className={styles.toggle}>
-            <input
-              type="checkbox"
+    <>
+      <Lab
+        id="normal-mapping-heading"
+        title="Flat quad, bumpy light"
+        viewport={
+          <canvas
+            ref={canvasRef}
+            className={viewportClass}
+            aria-label="Flat quad shaded with a procedural tangent-space normal map"
+          />
+        }
+        controls={
+          <>
+            <Check
+              label="Apply normal map"
               checked={normalMapEnabled}
-              onChange={(event) => setNormalMapEnabled(event.target.checked)}
+              onChange={setNormalMapEnabled}
             />
-            Apply normal map
-          </label>
-          <label className={styles.toggle}>
-            <input type="checkbox" checked={showBasis} onChange={(event) => setShowBasis(event.target.checked)} />
-            Show T/B/N basis
-          </label>
-        </div>
-      </div>
-
-      <div className={styles.copyPanel}>
-        <section>
-          <p className="eyebrow">One vertex basis</p>
-          <div className={styles.basisRows}>
-            <div><strong>Tangent T</strong><code>[{tangent.slice(0, 3).join(", ")}]</code></div>
-            <div><strong>Bitangent B</strong><code>[{bitangent.map((value) => value.toFixed(0)).join(", ")}]</code></div>
-            <div><strong>Normal N</strong><code>[{normal.join(", ")}]</code></div>
-            <div><strong>Handedness w</strong><code>{tangent[3]}</code></div>
-          </div>
-        </section>
-        <section className={styles.explanation}>
-          <h3>Why the fourth tangent component exists</h3>
+            <PrecisionRange
+              label="Normal strength"
+              value={strength}
+              min={0}
+              max={2}
+              step={0.05}
+              onChange={setStrength}
+            />
+            <Check label="Show tangent basis" checked={showBasis} onChange={setShowBasis} />
+            <Facts
+              title="Basis at one vertex"
+              facts={[
+                { label: "Tangent T (red)", value: vector(tangent.slice(0, 3)) },
+                {
+                  label: "Bitangent B (green)",
+                  value: vector(bitangent.map((value) => Number(value.toFixed(0)))),
+                },
+                { label: "Normal N (blue)", value: vector(normal) },
+                { label: "Handedness w", value: tangent[3] },
+              ]}
+            />
+          </>
+        }
+      />
+      <Notes>
+        <Note title="What the texture stores">
           <p>
-            A tangent stores its XYZ direction plus a sign. Reconstruct the bitangent as <code>B = w × cross(N, T)</code>. That sign preserves mirrored UV orientation without storing another three floats per vertex.
+            Each RGB value encodes a direction around the local normal. The renderer maps the
+            channels to the range -1 to 1 and turns the direction with the tangent basis before it
+            computes the light.
           </p>
-        </section>
-        <section className={styles.explanation}>
-          <h3>What the texture means</h3>
+        </Note>
+        <Note title="Why a tangent has four components">
           <p>
-            RGB values in a tangent-space normal map encode a direction around the local +Z normal. The renderer remaps those channels to -1..1 and transforms the direction by the T/B/N basis before evaluating lighting.
+            The fourth value is a sign. With it, <code>B = w × cross(N, T)</code> gives the
+            bitangent even when the UVs are mirrored, without storing three more numbers per vertex.
           </p>
-        </section>
-        <div className={styles.boundary}>
-          <strong>Current asset boundary</strong>
+        </Note>
+        <Note title="Where it lives in Rust">
           <p>
-            `three-d-core` now owns tangent vectors and derivation, and `three-d-formats` can preserve glTF <code>TANGENT</code> attributes. Encoded normal-map images and texture bindings still remain outside `three-d-assets`; that is the next lossless asset-model step.
+            <code>three-d-core</code> derives the tangents, <code>three-d-formats</code> keeps glTF{" "}
+            <code>TANGENT</code> attributes and <code>three-d-assets</code> binds normal maps to
+            materials.
           </p>
-        </div>
-      </div>
-    </section>
+        </Note>
+      </Notes>
+    </>
   );
 }

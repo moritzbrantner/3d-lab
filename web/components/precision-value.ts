@@ -6,7 +6,10 @@ export type DraftResult =
 
 const decimal = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
-export function parseNumericValue(raw: string, { min, max, integer = false }: NumericBounds): number | null {
+export function parseNumericValue(
+  raw: string,
+  { min, max, integer = false }: NumericBounds,
+): number | null {
   const text = raw.trim().replace(",", ".");
   if (!decimal.test(text)) return null;
   const value = Number(text);
@@ -15,7 +18,11 @@ export function parseNumericValue(raw: string, { min, max, integer = false }: Nu
   return value;
 }
 
-export function finishNumericDraft(draft: NumericDraft | null, current: number, bounds: NumericBounds): DraftResult {
+export function finishNumericDraft(
+  draft: NumericDraft | null,
+  current: number,
+  bounds: NumericBounds,
+): DraftResult {
   if (!draft || draft.dirty === false) return { kind: "idle" };
   if (!Object.is(draft.baseline, current)) return { kind: "stale" };
   const value = parseNumericValue(draft.text, bounds);
@@ -24,7 +31,10 @@ export function finishNumericDraft(draft: NumericDraft | null, current: number, 
 }
 
 /** Preserve active user text while accepting the latest external value as its commit baseline. */
-export function rebaseNumericDraft(draft: NumericDraft | null, current: number): NumericDraft | null {
+export function rebaseNumericDraft(
+  draft: NumericDraft | null,
+  current: number,
+): NumericDraft | null {
   return draft ? { ...draft, baseline: current } : null;
 }
 

@@ -148,7 +148,11 @@ function accumulateChunkNormals(
   }
 }
 
-function normalizeVertexNormal(sums: Float64Array, normalArray: Float32Array, vertexIndex: number): void {
+function normalizeVertexNormal(
+  sums: Float64Array,
+  normalArray: Float32Array,
+  vertexIndex: number,
+): void {
   const offset = vertexIndex * 3;
   const x = sums[offset];
   const y = sums[offset + 1];
@@ -181,7 +185,12 @@ function vertexRanges(sortedVertices: readonly number[]): Array<readonly [number
   return ranges;
 }
 
-function boundsOf(positionArray: Float32Array, startVertex: number, endVertex: number, target: THREE.Box3): THREE.Box3 {
+function boundsOf(
+  positionArray: Float32Array,
+  startVertex: number,
+  endVertex: number,
+  target: THREE.Box3,
+): THREE.Box3 {
   const point = new THREE.Vector3();
   for (let vertexIndex = startVertex; vertexIndex < endVertex; vertexIndex += 1) {
     const offset = vertexIndex * 3;
@@ -192,7 +201,9 @@ function boundsOf(positionArray: Float32Array, startVertex: number, endVertex: n
 }
 
 function sphereOf(bounds: THREE.Box3): THREE.Sphere {
-  return bounds.isEmpty() ? new THREE.Sphere(new THREE.Vector3(), 0) : bounds.getBoundingSphere(new THREE.Sphere());
+  return bounds.isEmpty()
+    ? new THREE.Sphere(new THREE.Vector3(), 0)
+    : bounds.getBoundingSphere(new THREE.Sphere());
 }
 
 /**
@@ -214,7 +225,10 @@ export function createTopologyGeometryAdapter(
 ): TopologyGeometryAdapter {
   let topology = initialTopology;
   let vertexCapacity = capacityWithSlack(initialTopology.vertexCount, MIN_VERTEX_CAPACITY);
-  let indexSlotCapacity = capacityWithSlack(initialTopology.triangleChunks.length, MIN_INDEX_SLOT_CAPACITY);
+  let indexSlotCapacity = capacityWithSlack(
+    initialTopology.triangleChunks.length,
+    MIN_INDEX_SLOT_CAPACITY,
+  );
   let positionArray = new Float32Array(vertexCapacity * 3);
   let normalArray = new Float32Array(vertexCapacity * 3);
   let normalSums = new Float64Array(vertexCapacity * 3);
@@ -291,7 +305,8 @@ export function createTopologyGeometryAdapter(
     indexArray = next;
     indexSlotCapacity = nextCapacity;
     slotChunks.length = indexSlotCapacity;
-    for (let index = activeSlotCount; index < slotChunks.length; index += 1) slotChunks[index] ??= null;
+    for (let index = activeSlotCount; index < slotChunks.length; index += 1)
+      slotChunks[index] ??= null;
     indexAttribute = new THREE.BufferAttribute(indexArray, 1);
     indexAttribute.setUsage(THREE.DynamicDrawUsage);
     geometry.setIndex(indexAttribute);
@@ -341,7 +356,10 @@ export function createTopologyGeometryAdapter(
       } else if (nextVertexCount > previousVertexCount) {
         writeVertexRange(positionArray, nextTopology, previousVertexCount, nextVertexCount);
         if (!vertexBuffersReplaced) {
-          positionAttribute.addUpdateRange(previousVertexCount * 3, (nextVertexCount - previousVertexCount) * 3);
+          positionAttribute.addUpdateRange(
+            previousVertexCount * 3,
+            (nextVertexCount - previousVertexCount) * 3,
+          );
           positionAttribute.needsUpdate = true;
           positionValuesUploaded += (nextVertexCount - previousVertexCount) * 3;
           uploadRangeCount += 1;
@@ -383,7 +401,9 @@ export function createTopologyGeometryAdapter(
         if (!full) accumulateChunkNormals(chunk, 1, positionArray, normalSums, affectedVertices);
       }
 
-      let firstHole = slotChunks.findIndex((chunk, index) => index < activeSlotCount && chunk === null);
+      let firstHole = slotChunks.findIndex(
+        (chunk, index) => index < activeSlotCount && chunk === null,
+      );
       while (firstHole >= 0) {
         let lastSlot = activeSlotCount - 1;
         while (lastSlot > firstHole && slotChunks[lastSlot] === null) lastSlot -= 1;
@@ -394,10 +414,16 @@ export function createTopologyGeometryAdapter(
         slotChunks[firstHole] = moved;
         slotChunks[lastSlot] = null;
         writeIndexSlot(indexArray, firstHole, moved);
-        indexArray.fill(0, lastSlot * INDEX_VALUES_PER_SLOT, (lastSlot + 1) * INDEX_VALUES_PER_SLOT);
+        indexArray.fill(
+          0,
+          lastSlot * INDEX_VALUES_PER_SLOT,
+          (lastSlot + 1) * INDEX_VALUES_PER_SLOT,
+        );
         touchedSlots.add(firstHole);
         touchedSlots.add(lastSlot);
-        firstHole = slotChunks.findIndex((chunk, index) => index < activeSlotCount && chunk === null);
+        firstHole = slotChunks.findIndex(
+          (chunk, index) => index < activeSlotCount && chunk === null,
+        );
       }
       while (activeSlotCount > 0 && slotChunks[activeSlotCount - 1] === null) activeSlotCount -= 1;
 
@@ -430,8 +456,11 @@ export function createTopologyGeometryAdapter(
           uploadRangeCount += 1;
         }
       } else {
-        const sorted = [...affectedVertices].filter((vertex) => vertex < nextVertexCount).sort((left, right) => left - right);
-        for (const vertexIndex of sorted) normalizeVertexNormal(normalSums, normalArray, vertexIndex);
+        const sorted = [...affectedVertices]
+          .filter((vertex) => vertex < nextVertexCount)
+          .sort((left, right) => left - right);
+        for (const vertexIndex of sorted)
+          normalizeVertexNormal(normalSums, normalArray, vertexIndex);
         normalVerticesRecomputed = sorted.length;
         if (!vertexBuffersReplaced && sorted.length > 0) {
           for (const [start, count] of vertexRanges(sorted)) {

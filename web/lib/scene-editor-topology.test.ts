@@ -84,7 +84,13 @@ describe("scene editor topology", () => {
 
   test("rejects a non-manifold edge instead of doing unbounded work", () => {
     const mesh: IndexedMesh = {
-      vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1]],
+      vertices: [
+        [0, 0, 0],
+        [1, 0, 0],
+        [0, 1, 0],
+        [0, -1, 0],
+        [0, 0, 1],
+      ],
       indices: [0, 1, 2, 1, 0, 3, 0, 1, 4],
     };
     expect(() => splitMeshEdge(mesh, [0, 1])).toThrow("non-manifold");
@@ -130,6 +136,8 @@ describe("scene editor topology", () => {
       ...edit.mesh,
       vertices: [...edit.mesh.vertices.slice(0, -1), [9, 9, 9]],
     };
-    expect(() => applyMeshTopologyDelta(stale, edit.delta, "reverse")).toThrow("appended-vertex precondition");
+    expect(() => applyMeshTopologyDelta(stale, edit.delta, "reverse")).toThrow(
+      "appended-vertex precondition",
+    );
   });
 });

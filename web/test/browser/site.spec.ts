@@ -1,0 +1,117 @@
+import { type Page, expect, test } from "@playwright/test";
+
+const problems = new WeakMap<Page, string[]>();
+
+test.beforeEach(({ page }) => {
+  const found: string[] = [];
+  problems.set(page, found);
+  page.on("pageerror", (error) => found.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") found.push(message.text());
+  });
+});
+
+test.afterEach(async ({ page }) => {
+  expect(problems.get(page)).toEqual([]);
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+/** Opens a page and waits until its scene runs, so input does not arrive before React does. */
+async function openScene(page: Page, path: string) {
+  await page.goto(path);
+  await expect(page.locator("canvas[data-engine]").first()).toBeAttached();
+}
+
+test("a lesson can be chosen and changes the notes", async ({ page, isMobile }) => {
+  await openScene(page, "./");
+  if (isMobile) await page.getByLabel("Lesson", { exact: true }).selectOption("Vertices");
+  else
+    await page
+      .getByRole("navigation", { name: "3D lessons" })
+      .getByRole("button", { name: "Vertices" })
+      .click();
+  await expect(page.getByLabel("Interactive 3D view for Vertices")).toBeVisible();
+});
+
+test("an exact translation in the editor can be undone", async ({ page }) => {
+  await openScene(page, "editor/");
+  const x = page.getByRole("group", { name: "Translation" }).getByLabel("X", { exact: true });
+  await x.fill("1.5");
+  await x.press("Enter");
+  const undo = page.getByRole("button", { name: "Undo" }).first();
+  await undo.click();
+  await expect(x).toHaveValue("0");
+});
+
+test("materials change by exact value and reset", async ({ page }) => {
+  await openScene(page, "materials-textures/");
+  const metallic = page.getByRole("spinbutton", { name: "Metallic" });
+  const before = await metallic.inputValue();
+  await metallic.fill("0.9");
+  await metallic.press("Enter");
+  await expect(metallic).toHaveValue("0.9");
+  await page.getByRole("button", { name: "Reset material" }).click();
+  await expect(metallic).toHaveValue(before);
+});
+
+test("the normal map can be switched off", async ({ page }) => {
+  await openScene(page, "normal-mapping/");
+  const apply = page.getByRole("checkbox", { name: "Apply normal map" });
+  await apply.click();
+  await expect(apply).not.toBeChecked();
+});
+
+test("the glTF file loads and each stage can be opened", async ({ page }) => {
+  await openScene(page, "model-pipeline/");
+  await expect(page.getByRole("status")).toHaveText("Loaded with GLTFLoader");
+  await page.getByRole("button", { name: "Accessors" }).click();
+  await expect(page.getByRole("button", { name: "Accessors" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("the level of detail follows the camera distance", async ({ page }) => {
+  await openScene(page, "lod/");
+  const view = page.getByLabel(/^Displaced sphere at distance/);
+  await expect(view).toHaveAttribute("aria-label", /at distance 6, showing LOD [01]/);
+  await page.getByRole("button", { name: /^L2 to L3 at/ }).click();
+  await expect(view).toHaveAttribute("aria-label", /showing LOD 3/);
+});
+
+test("the character pauses and steps by one frame", async ({ page }) => {
+  await openScene(page, "skeletal-animation/");
+  const character = page.getByRole("region", { name: "Animated character" });
+  await character.getByRole("button", { name: "Pause motion" }).click();
+  const time = character.getByRole("spinbutton", { name: /^Exact time/ });
+  const before = Number(await time.inputValue());
+  await character.getByRole("button", { name: /^Next frame/ }).click();
+  await expect.poll(async () => Number(await time.inputValue())).not.toBe(before);
+});
+
+test("steady and uneven frames can be compared", async ({ page }) => {
+  await openScene(page, "animation-timing/");
+  await page.getByRole("button", { name: "Next presented frame" }).click();
+  await expect(page.getByText(/^26 of 72$/)).toBeVisible();
+});
+
+test("the renderer page links to both benchmarks", async ({ page }) => {
+  await page.goto("renderer-comparison/");
+  await page.getByRole("link", { name: "object and resource reuse" }).click();
+  await expect(page.getByTestId("renderer-canary-status")).toBeVisible();
+  await page.goto("renderer-comparison/");
+  await page.getByRole("link", { name: "topology edits" }).click();
+  await page.getByRole("button", { name: "Run topology renderer canary" }).click();
+  await expect(page.getByTestId("topology-renderer-canary-status")).toHaveText("Status: done");
+});
+
+test("the page links to the other labs", async ({ page }) => {
+  await page.goto("./");
+  await page.getByRole("button", { name: "Labs" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Labs" }).getByRole("link", { name: /Collision Lab/ }),
+  ).toHaveAttribute("href", "https://moritzbrantner.github.io/collision-lab/");
+});

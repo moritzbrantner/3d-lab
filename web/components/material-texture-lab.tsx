@@ -4,7 +4,9 @@ import { PrecisionRange } from "./PrecisionRange";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import styles from "./material-texture-lab.module.css";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
+import { Label } from "@moritzbrantner/ui/components/stable/label";
+import { Check, Choice, Lab, Note, Pick, viewportClass } from "./lab";
 
 type Shape = "sphere" | "cube" | "torus";
 type Pattern = "none" | "checker" | "stripes" | "dots";
@@ -55,7 +57,8 @@ function patternTexture(pattern: Exclude<Pattern, "none">): THREE.DataTexture {
     for (let x = 0; x < size; x += 1) {
       const offset = (y * size + x) * 4;
       let value = 255;
-      if (pattern === "checker") value = ((Math.floor(x / 8) + Math.floor(y / 8)) % 2 === 0) ? 245 : 82;
+      if (pattern === "checker")
+        value = (Math.floor(x / 8) + Math.floor(y / 8)) % 2 === 0 ? 245 : 82;
       if (pattern === "stripes") value = Math.floor(x / 7) % 2 === 0 ? 245 : 94;
       if (pattern === "dots") {
         const dx = (x % 16) - 8;
@@ -110,7 +113,8 @@ export function MaterialTextureLab() {
   const runtimeRef = useRef<Runtime | null>(null);
   const [state, setState] = useState<MaterialState>(DEFAULT_STATE);
 
-  const patchState = (patch: Partial<MaterialState>) => setState((current) => ({ ...current, ...patch }));
+  const patchState = (patch: Partial<MaterialState>) =>
+    setState((current) => ({ ...current, ...patch }));
 
   useEffect(() => {
     const runtime = runtimeRef.current;
@@ -136,12 +140,11 @@ export function MaterialTextureLab() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c111a);
     const camera = new THREE.PerspectiveCamera(46, 1, 0.05, 100);
     camera.position.set(3.3, 2.4, 4.4);
 
@@ -164,7 +167,7 @@ export function MaterialTextureLab() {
 
     const floor = new THREE.Mesh(
       new THREE.CircleGeometry(2.7, 64),
-      new THREE.MeshStandardMaterial({ color: 0x1a2330, roughness: 0.95, metalness: 0 }),
+      new THREE.MeshStandardMaterial({ color: 0x8b95a7, roughness: 0.95, metalness: 0 }),
     );
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = -1.25;
@@ -219,82 +222,107 @@ export function MaterialTextureLab() {
   }, []);
 
   return (
-    <section className={styles.lab} aria-labelledby="material-lab-heading">
-      <div className={styles.viewportPanel}>
-        <div className={styles.headingRow}>
-          <div>
-            <p className="eyebrow">PBR material playground</p>
-            <h2 id="material-lab-heading">Change the surface, not the geometry.</h2>
+    <Lab
+      id="material-lab-heading"
+      title="Surface"
+      viewport={
+        <>
+          <canvas
+            ref={canvasRef}
+            className={viewportClass}
+            aria-label="Interactive material and texture preview"
+          />
+          <Choice
+            label="Shape"
+            hideLabel
+            value={state.shape}
+            options={[
+              { value: "sphere", label: "Sphere" },
+              { value: "cube", label: "Cube" },
+              { value: "torus", label: "Torus knot" },
+            ]}
+            onChange={(shape) => patchState({ shape })}
+          />
+        </>
+      }
+      controls={
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <Label htmlFor="base-color">Base color</Label>
+            <span className="flex items-center gap-3">
+              <code className="font-mono text-xs">{state.baseColor}</code>
+              <input
+                id="base-color"
+                type="color"
+                className="h-9 w-12 rounded-md border border-input bg-transparent p-1"
+                value={state.baseColor}
+                onChange={(event) => patchState({ baseColor: event.target.value })}
+              />
+            </span>
           </div>
-          <p>Orbit the object while material factors, UV repetition and sampler wrapping update immediately.</p>
-        </div>
-        <canvas ref={canvasRef} className={styles.canvas} aria-label="Interactive material and texture preview" />
-        <div className={styles.shapePicker} aria-label="Preview geometry">
-          {(["sphere", "cube", "torus"] as const).map((shape) => (
-            <button
-              key={shape}
-              type="button"
-              className={state.shape === shape ? styles.active : ""}
-              onClick={() => patchState({ shape })}
-              aria-pressed={state.shape === shape}
-            >
-              {shape === "torus" ? "Torus knot" : shape[0].toUpperCase() + shape.slice(1)}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <aside className={styles.controlsPanel}>
-        <label className={styles.colorControl}>
-          <span>Base color</span>
-          <input type="color" value={state.baseColor} onChange={(event) => patchState({ baseColor: event.target.value })} />
-          <code>{state.baseColor}</code>
-        </label>
-
-        <PrecisionRange className={styles.rangeControl} label="Metallic"
-          value={state.metallic} min={0} max={1} step={0.01}
-          onChange={(metallic) => patchState({ metallic })} />
-        <PrecisionRange className={styles.rangeControl} label="Roughness"
-          value={state.roughness} min={0} max={1} step={0.01}
-          onChange={(roughness) => patchState({ roughness })} />
-
-        <label className={styles.selectControl}>
-          <span>Texture pattern</span>
-          <select value={state.pattern} onChange={(event) => patchState({ pattern: event.target.value as Pattern })}>
+          <PrecisionRange
+            label="Metallic"
+            value={state.metallic}
+            min={0}
+            max={1}
+            step={0.01}
+            onChange={(metallic) => patchState({ metallic })}
+          />
+          <PrecisionRange
+            label="Roughness"
+            value={state.roughness}
+            min={0}
+            max={1}
+            step={0.01}
+            onChange={(roughness) => patchState({ roughness })}
+          />
+          <Pick
+            label="Texture"
+            value={state.pattern}
+            onChange={(event) => patchState({ pattern: event.target.value as Pattern })}
+          >
             <option value="none">None</option>
             <option value="checker">Checker</option>
             <option value="stripes">Stripes</option>
             <option value="dots">Dots</option>
-          </select>
-        </label>
-
-        <PrecisionRange className={styles.rangeControl} label="UV repeat"
-          value={state.repeat} min={0.5} max={8} step={0.5} unit="×"
-          disabled={state.pattern === "none"} onChange={(repeat) => patchState({ repeat })} />
-
-        <label className={styles.selectControl}>
-          <span>Texture wrap</span>
-          <select value={state.wrap} disabled={state.pattern === "none"} onChange={(event) => patchState({ wrap: event.target.value as WrapMode })}>
+          </Pick>
+          <PrecisionRange
+            label="UV repeat"
+            value={state.repeat}
+            min={0.5}
+            max={8}
+            step={0.5}
+            unit="×"
+            disabled={state.pattern === "none"}
+            onChange={(repeat) => patchState({ repeat })}
+          />
+          <Pick
+            label="Texture wrap"
+            value={state.wrap}
+            disabled={state.pattern === "none"}
+            onChange={(event) => patchState({ wrap: event.target.value as WrapMode })}
+          >
             <option value="repeat">Repeat</option>
             <option value="mirror">Mirrored repeat</option>
             <option value="clamp">Clamp to edge</option>
-          </select>
-        </label>
-
-        <label className={styles.toggle}>
-          <input type="checkbox" checked={state.doubleSided} onChange={(event) => patchState({ doubleSided: event.target.checked })} />
-          Double-sided material
-        </label>
-
-        <button type="button" className={styles.resetButton} onClick={() => setState(DEFAULT_STATE)}>Reset material</button>
-
-        <div className={styles.boundary}>
-          <strong>Durable model → renderer adapter</strong>
-          <p>
-            These controls mirror <code>three-d-assets</code>: base color factor, metallic factor, roughness factor, double-sided state and sampler wrapping. The generated teaching texture is browser-only; Three.js maps the model to GPU material state.
-          </p>
-        </div>
-      </aside>
-    </section>
+          </Pick>
+          <Check
+            label="Double-sided"
+            checked={state.doubleSided}
+            onChange={(doubleSided) => patchState({ doubleSided })}
+          />
+          <Button variant="outline" onClick={() => setState(DEFAULT_STATE)}>
+            Reset material
+          </Button>
+          <Note title="Same fields as in Rust">
+            <p>
+              <code>three-d-assets</code> stores exactly these values: base color, metallic and
+              roughness factors, the double-sided flag and the sampler wrapping. The textures are
+              generated in the browser for this page.
+            </p>
+          </Note>
+        </>
+      }
+    />
   );
 }

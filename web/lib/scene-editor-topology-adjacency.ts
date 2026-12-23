@@ -51,7 +51,8 @@ function removeIncidence(cache: IncidenceCache, vertex: number, ref: number): vo
   const refs = cache.vertexTriangles.get(vertex);
   if (!refs) throw new Error(`persistent adjacency is missing vertex ${vertex}`);
   const index = refs.indexOf(ref);
-  if (index < 0) throw new Error(`persistent adjacency is missing triangle reference for vertex ${vertex}`);
+  if (index < 0)
+    throw new Error(`persistent adjacency is missing triangle reference for vertex ${vertex}`);
   refs.splice(index, 1);
   if (refs.length === 0) cache.vertexTriangles.delete(vertex);
 }
@@ -102,7 +103,11 @@ function buildIncidence(topology: PersistentMeshTopology): Readonly<{
   };
 }
 
-function globalTriangleIndex(topology: PersistentMeshTopology, cache: IncidenceCache, packed: number): number {
+function globalTriangleIndex(
+  topology: PersistentMeshTopology,
+  cache: IncidenceCache,
+  packed: number,
+): number {
   const { chunkId, localTriangle } = unpackRef(packed);
   const target = cache.chunksById.get(chunkId);
   if (!target) throw new Error("persistent adjacency reference is stale");

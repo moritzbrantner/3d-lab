@@ -35,7 +35,9 @@ function cloneMesh(mesh: IndexedMesh): IndexedMesh {
     attributes: mesh.attributes
       ? {
           normals: mesh.attributes.normals?.map(cloneVec3),
-          tangents: mesh.attributes.tangents?.map((value) => [value[0], value[1], value[2], value[3]] as const),
+          tangents: mesh.attributes.tangents?.map(
+            (value) => [value[0], value[1], value[2], value[3]] as const,
+          ),
           uvs: mesh.attributes.uvs?.map((value) => [value[0], value[1]] as const),
           colors: mesh.attributes.colors?.map(cloneVec3),
         }
@@ -68,7 +70,8 @@ function replaceNode(scene: EditorScene, index: number, node: EditorNode): Edito
 }
 
 function validateTransform(nodeId: string, transform: EditableTransform): void {
-  if (!finiteVec3(transform.translation)) throw new Error(`node ${nodeId} has a non-finite translation`);
+  if (!finiteVec3(transform.translation))
+    throw new Error(`node ${nodeId} has a non-finite translation`);
   if (!finiteVec3(transform.rotation)) throw new Error(`node ${nodeId} has a non-finite rotation`);
   if (!finiteVec3(transform.scale)) throw new Error(`node ${nodeId} has a non-finite scale`);
 }
@@ -136,7 +139,9 @@ export function validateEditorScene(scene: EditorScene): void {
     if (!node.id) throw new Error(`node ${index} has an empty id`);
     if (seen.has(node.id)) throw new Error(`duplicate node id ${node.id}`);
     if (node.parent !== null && !seen.has(node.parent)) {
-      throw new Error(`node ${node.id} references parent ${node.parent}; parents must appear before children`);
+      throw new Error(
+        `node ${node.id} references parent ${node.parent}; parents must appear before children`,
+      );
     }
     validateTransform(node.id, node.transform);
     if (node.mesh) validateMesh(node.mesh);
@@ -178,12 +183,21 @@ export function updateNodeTransform(
  * tuples, UV/color authoring attributes, sibling nodes, and transforms are reused. Normals and tangents
  * remain intentionally invalidated because they are derived from positions.
  */
-export function updateMeshVertex(scene: EditorScene, nodeId: string, vertexIndex: number, position: Vec3): EditorScene {
+export function updateMeshVertex(
+  scene: EditorScene,
+  nodeId: string,
+  vertexIndex: number,
+  position: Vec3,
+): EditorScene {
   if (!finiteVec3(position)) throw new Error("vertex position must be finite");
   const index = findNodeIndex(scene, nodeId);
   const node = scene.nodes[index];
   if (!node.mesh) throw new Error(`node ${nodeId} does not own a mesh`);
-  if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || vertexIndex >= node.mesh.vertices.length) {
+  if (
+    !Number.isInteger(vertexIndex) ||
+    vertexIndex < 0 ||
+    vertexIndex >= node.mesh.vertices.length
+  ) {
     throw new Error(`vertex ${vertexIndex} is outside node ${nodeId}`);
   }
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as THREE from "three";
+import { viewportGrid } from "@/lib/three-resources";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import {
@@ -36,7 +37,10 @@ import {
 } from "@/lib/scene-editor-history";
 import { shouldSelectVertexHit } from "@/lib/scene-editor-picking";
 import type { Vec3 } from "@/lib/mesh";
-import styles from "./scene-editor-lab.module.css";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
+import { Input } from "@moritzbrantner/ui/components/stable/input";
+import { Surface, SurfaceContent } from "@moritzbrantner/ui/shell";
+import { Choice, viewportClass } from "./lab";
 
 type Axis = 0 | 1 | 2;
 
@@ -91,6 +95,8 @@ function transformFromObject(object: THREE.Object3D): EditableTransform {
   };
 }
 
+const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1);
+
 function createGeometry(node: EditorNode): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   if (!node.mesh) return geometry;
@@ -101,7 +107,11 @@ function createGeometry(node: EditorNode): THREE.BufferGeometry {
   return geometry;
 }
 
-function previewVertexPosition(runtime: Runtime, target: Extract<GizmoTarget, { kind: "vertex" }>, position: Vec3): void {
+function previewVertexPosition(
+  runtime: Runtime,
+  target: Extract<GizmoTarget, { kind: "vertex" }>,
+  position: Vec3,
+): void {
   const object = runtime.objects.get(target.nodeId);
   if (!(object instanceof THREE.Mesh)) return;
   const positionAttribute = object.geometry.getAttribute("position") as THREE.BufferAttribute;
@@ -131,14 +141,15 @@ function VectorEditor({
   onChange: (axis: Axis, value: number) => void;
 }) {
   return (
-    <fieldset className={styles.vectorEditor}>
-      <legend>{label}</legend>
-      <div className={styles.vectorGrid}>
+    <fieldset className="min-w-0">
+      <legend className="mb-1.5 text-sm font-medium">{label}</legend>
+      <div className="grid grid-cols-3 gap-2">
         {AXES.map(([axisLabel, axis]) => (
-          <label key={axisLabel}>
-            <span>{axisLabel}</span>
-            <input
+          <label key={axisLabel} className="grid gap-1 text-xs text-muted-foreground">
+            {axisLabel}
+            <Input
               type="number"
+              className="px-2 text-foreground tabular-nums"
               step={step}
               value={Number(value[axis].toFixed(3))}
               onChange={(event) => {
@@ -166,18 +177,23 @@ function HierarchyTree({
     const children = childrenOf(scene, parent);
     if (children.length === 0) return null;
     return (
-      <ul className={parent === null ? styles.treeRoot : styles.treeBranch}>
+      <ul
+        className={parent === null ? "grid gap-1" : "ml-3 grid gap-1 border-l border-border pl-2"}
+      >
         {children.map((node) => (
-          <li key={node.id}>
-            <button
-              type="button"
-              className={`${styles.treeNode} ${selectedNodeId === node.id ? styles.treeNodeActive : ""}`}
+          <li key={node.id} className="grid gap-1">
+            <Button
+              size="sm"
+              variant={selectedNodeId === node.id ? "secondary" : "ghost"}
+              className="w-full justify-between gap-3"
               onClick={() => onSelect(node.id)}
               aria-pressed={selectedNodeId === node.id}
             >
-              <span className={styles.nodeKind}>{node.mesh ? "Mesh" : "Group"}</span>
-              <strong>{node.name}</strong>
-            </button>
+              {node.name}
+              <span className="text-xs font-normal text-muted-foreground">
+                {node.mesh ? "Mesh" : "Group"}
+              </span>
+            </Button>
             {renderBranch(node.id)}
           </li>
         ))}
@@ -218,7 +234,9 @@ export function SceneEditorLab() {
     [editorScene, selectedNodeId],
   );
   const selectedVertex =
-    selectedVertexIndex === null || !selectedNode.mesh ? null : selectedNode.mesh.vertices[selectedVertexIndex] ?? null;
+    selectedVertexIndex === null || !selectedNode.mesh
+      ? null
+      : (selectedNode.mesh.vertices[selectedVertexIndex] ?? null);
   const gizmoTargetKind = selectedVertexIndex === null ? "node" : "vertex";
   const effectiveGizmoMode = effectiveEditorGizmoMode(gizmoTargetKind, gizmoMode);
   const effectiveGizmoSpace = effectiveEditorGizmoSpace(effectiveGizmoMode, gizmoSpace);
@@ -228,12 +246,11 @@ export function SceneEditorLab() {
     const initialScene = initialSceneRef.current;
     if (!canvas || !initialScene) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0c111a);
     const camera = new THREE.PerspectiveCamera(45, 1, 0.05, 100);
     camera.position.set(4.2, 3.1, 5.4);
 
@@ -253,7 +270,7 @@ export function SceneEditorLab() {
     key.position.set(4, 6, 5);
     scene.add(key);
 
-    const grid = new THREE.GridHelper(12, 24, 0x53627a, 0x263243);
+    const grid = viewportGrid(12, 24);
     grid.position.y = -0.75;
     scene.add(grid);
     scene.add(new THREE.AxesHelper(1.5));
@@ -301,7 +318,9 @@ export function SceneEditorLab() {
       pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
       raycaster.setFromCamera(pointer, camera);
 
-      const meshes = [...objects.values()].filter((object): object is THREE.Mesh => object instanceof THREE.Mesh);
+      const meshes = [...objects.values()].filter(
+        (object): object is THREE.Mesh => object instanceof THREE.Mesh,
+      );
       const meshHit = raycaster.intersectObjects(meshes, false)[0];
       const runtime = runtimeRef.current;
       if (runtime?.vertexPoints) {
@@ -432,7 +451,9 @@ export function SceneEditorLab() {
       if (!(object instanceof THREE.Mesh) || !node.mesh) return;
 
       const position = object.geometry.getAttribute("position") as THREE.BufferAttribute;
-      node.mesh.vertices.forEach((vertex, index) => position.setXYZ(index, vertex[0], vertex[1], vertex[2]));
+      node.mesh.vertices.forEach((vertex, index) =>
+        position.setXYZ(index, vertex[0], vertex[1], vertex[2]),
+      );
       position.needsUpdate = true;
       object.geometry.computeVertexNormals();
       object.geometry.computeBoundingSphere();
@@ -462,12 +483,19 @@ export function SceneEditorLab() {
     if (!selectedObject) return;
 
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(selectedNode.mesh.vertices.flat(), 3));
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(selectedNode.mesh.vertices.flat(), 3),
+    );
     const colors = selectedNode.mesh.vertices.flatMap((_, index) =>
       index === selectedVertexIndex ? [0.48, 0.76, 1] : [0.92, 0.95, 1],
     );
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    const material = new THREE.PointsMaterial({ size: 0.13, sizeAttenuation: true, vertexColors: true });
+    const material = new THREE.PointsMaterial({
+      size: 0.13,
+      sizeAttenuation: true,
+      vertexColors: true,
+    });
     const points = new THREE.Points(geometry, material);
     points.userData.nodeId = selectedNode.id;
     points.renderOrder = 4;
@@ -656,187 +684,189 @@ export function SceneEditorLab() {
     toDegrees(selectedNode.transform.rotation[2]),
   ];
 
+  const toggle = (label: string, pressed: boolean, onClick: () => void) => (
+    <Button
+      size="sm"
+      variant={pressed ? "default" : "outline"}
+      aria-pressed={pressed}
+      onClick={onClick}
+    >
+      {label}
+    </Button>
+  );
   return (
-    <section className={styles.editor} aria-labelledby="scene-editor-heading">
-      <aside className={styles.hierarchyPanel}>
-        <p className="eyebrow">Hierarchy</p>
-        <h2 id="scene-editor-heading">Scene graph</h2>
-        <p className={styles.panelCopy}>Select a node here or click a mesh in the viewport.</p>
-        <HierarchyTree scene={editorScene} selectedNodeId={selectedNodeId} onSelect={selectNode} />
-      </aside>
+    <Surface aria-labelledby="scene-editor-heading" className="grid gap-4">
+      <SurfaceContent className="grid grid-cols-1 gap-6 lg:grid-cols-[13rem_minmax(0,1fr)] xl:grid-cols-[13rem_minmax(0,1fr)_19rem]">
+        <aside
+          aria-label="Hierarchy"
+          className="order-2 grid lg:order-none min-w-0 content-start gap-3"
+        >
+          <h2 id="scene-editor-heading" className="text-base font-medium">
+            Scene
+          </h2>
+          <HierarchyTree
+            scene={editorScene}
+            selectedNodeId={selectedNodeId}
+            onSelect={selectNode}
+          />
+        </aside>
 
-      <div className={styles.viewportPanel}>
-        <div className={styles.toolbar}>
-          <div>
-            <p className="eyebrow">Authoring viewport</p>
-            <strong>{selectedNode.name}</strong>
-            {selectedVertexIndex !== null && <span> / vertex {selectedVertexIndex}</span>}
+        <div className="order-1 grid min-w-0 content-start gap-3 lg:order-none">
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            <Choice
+              label="Gizmo"
+              hideLabel
+              value={effectiveGizmoMode}
+              options={GIZMO_MODES.map((mode) => {
+                const blocked = selectedVertexIndex !== null && mode !== "translate";
+                return {
+                  value: mode,
+                  label: capitalize(mode),
+                  disabled: blocked || gizmoDragging,
+                  title: blocked ? "A vertex only has a position" : undefined,
+                };
+              })}
+              onChange={setGizmoMode}
+            />
+            <Choice
+              label="Axes"
+              hideLabel
+              value={effectiveGizmoSpace}
+              options={GIZMO_SPACES.map((space) => {
+                const blocked = effectiveGizmoMode === "scale" && space === "world";
+                return {
+                  value: space,
+                  label: capitalize(space),
+                  disabled: blocked || gizmoDragging,
+                  title: blocked ? "Scale uses local axes" : undefined,
+                };
+              })}
+              onChange={setGizmoSpace}
+            />
+            <div className="flex gap-1.5">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setHistory((log) => undoEditorCommand(log))}
+                disabled={!canUndoEditorCommand(history) || gizmoDragging}
+                aria-keyshortcuts="Control+Z Meta+Z"
+                title="Undo (Ctrl/Cmd+Z)"
+              >
+                Undo
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setHistory((log) => redoEditorCommand(log))}
+                disabled={!canRedoEditorCommand(history) || gizmoDragging}
+                aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z"
+                title="Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)"
+              >
+                Redo
+              </Button>
+            </div>
           </div>
-          <div className={styles.toolbarActions}>
-            {GIZMO_MODES.map((mode) => {
-              const vertexBlocked = selectedVertexIndex !== null && mode !== "translate";
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  className={`${styles.toolButton} ${effectiveGizmoMode === mode ? styles.toolButtonActive : ""}`}
-                  onClick={() => setGizmoMode(mode)}
-                  disabled={vertexBlocked || gizmoDragging}
-                  aria-pressed={effectiveGizmoMode === mode}
-                  title={vertexBlocked ? "Selected vertices are position-only" : `${mode} gizmo`}
-                >
-                  {mode[0].toUpperCase() + mode.slice(1)}
-                </button>
-              );
-            })}
-            {GIZMO_SPACES.map((space) => {
-              const scaleBlocked = effectiveGizmoMode === "scale" && space === "world";
-              return (
-                <button
-                  key={space}
-                  type="button"
-                  className={`${styles.toolButton} ${effectiveGizmoSpace === space ? styles.toolButtonActive : ""}`}
-                  onClick={() => setGizmoSpace(space)}
-                  disabled={scaleBlocked || gizmoDragging}
-                  aria-pressed={effectiveGizmoSpace === space}
-                  title={scaleBlocked ? "Scale uses local axes" : `${space} coordinate axes`}
-                >
-                  {space[0].toUpperCase() + space.slice(1)}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              className={styles.toolButton}
-              onClick={() => setHistory((log) => undoEditorCommand(log))}
-              disabled={!canUndoEditorCommand(history) || gizmoDragging}
-              aria-keyshortcuts="Control+Z Meta+Z"
-              title="Undo (Ctrl/Cmd+Z)"
-            >
-              Undo
-            </button>
-            <button
-              type="button"
-              className={styles.toolButton}
-              onClick={() => setHistory((log) => redoEditorCommand(log))}
-              disabled={!canRedoEditorCommand(history) || gizmoDragging}
-              aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z"
-              title="Redo (Ctrl+Y or Ctrl/Cmd+Shift+Z)"
-            >
-              Redo
-            </button>
-            <button type="button" className={styles.toolButton} onClick={frameSelected}>
+          <canvas
+            ref={canvasRef}
+            className={viewportClass}
+            aria-label="Interactive 3D scene editor with local/world transform gizmos, mesh picking, and vertex handles."
+          />
+          <div className="flex flex-wrap items-center gap-1.5">
+            {toggle("Vertex handles", showVertices, () => setShowVertices((value) => !value))}
+            {toggle("Wireframe", wireframe, () => setWireframe((value) => !value))}
+            <Button size="sm" variant="outline" onClick={frameSelected}>
               Frame selected
-            </button>
-            <button
-              type="button"
-              className={`${styles.toolButton} ${showVertices ? styles.toolButtonActive : ""}`}
-              onClick={() => setShowVertices((value) => !value)}
-              aria-pressed={showVertices}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={exportSceneSnapshot}
+              disabled={gizmoDragging}
             >
-              Vertex handles
-            </button>
-            <button
-              type="button"
-              className={`${styles.toolButton} ${wireframe ? styles.toolButtonActive : ""}`}
-              onClick={() => setWireframe((value) => !value)}
-              aria-pressed={wireframe}
-            >
-              Wireframe
-            </button>
-            <button type="button" className={styles.toolButton} onClick={exportSceneSnapshot} disabled={gizmoDragging}>
               Export JSON
-            </button>
-            <button
-              type="button"
-              className={styles.toolButton}
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
               onClick={() => snapshotInputRef.current?.click()}
               disabled={gizmoDragging}
             >
               Import JSON
-            </button>
+            </Button>
             <input
               ref={snapshotInputRef}
-              className={styles.snapshotInput}
+              className="sr-only"
+              tabIndex={-1}
               type="file"
               accept="application/json,.json"
               aria-label="Import scene snapshot"
               onChange={(event) => void importSceneSnapshot(event.currentTarget.files?.[0] ?? null)}
             />
-            {snapshotStatus && <span className={styles.snapshotStatus} role="status">{snapshotStatus}</span>}
+            <Button size="sm" variant="outline" onClick={resetScene}>
+              Reset scene
+            </Button>
           </div>
-        </div>
-        <canvas
-          ref={canvasRef}
-          className={styles.canvas}
-          aria-label="Interactive 3D scene editor with local/world transform gizmos, mesh picking, and vertex handles."
-        />
-        <p className={styles.viewportHint}>
-          Drag the colored gizmo axes to edit the selection. Node translate/rotate support local or world axes; scale is local. Selected vertices use translation in local or world axes. One completed drag creates one undoable command; press Escape during a drag to cancel it.
-        </p>
-      </div>
-
-      <aside className={styles.inspectorPanel}>
-        <div className={styles.inspectorHeading}>
-          <div>
-            <p className="eyebrow">Inspector</p>
-            <h2>{selectedNode.name}</h2>
-          </div>
-          <span className={styles.kindBadge}>{selectedNode.mesh ? "Mesh" : "Group"}</span>
-        </div>
-
-        <VectorEditor
-          label="Translation"
-          value={selectedNode.transform.translation}
-          step={0.05}
-          onChange={(axis, value) => updateTransformVector("translation", axis, value)}
-        />
-        <VectorEditor
-          label="Rotation (degrees)"
-          value={rotationDegrees}
-          step={1}
-          onChange={(axis, value) => updateTransformVector("rotation", axis, value)}
-        />
-        <VectorEditor
-          label="Scale"
-          value={selectedNode.transform.scale}
-          step={0.05}
-          onChange={(axis, value) => updateTransformVector("scale", axis, value)}
-        />
-
-        {selectedNode.mesh && (
-          <section className={styles.vertexSection}>
-            <div className={styles.vertexHeading}>
-              <div>
-                <span className={styles.sectionLabel}>Vertex editing</span>
-                <strong>{selectedVertexIndex === null ? "Pick a handle in the viewport" : `Vertex ${selectedVertexIndex}`}</strong>
-              </div>
-              {selectedVertexIndex !== null && (
-                <button type="button" className={styles.clearButton} onClick={() => setSelectedVertexIndex(null)}>
-                  Clear
-                </button>
-              )}
-            </div>
-            {selectedVertex && (
-              <VectorEditor label="Local position" value={selectedVertex} step={0.05} onChange={updateVertexAxis} />
-            )}
-            <p>
-              Position edits mutate the format-neutral mesh draft. The drag gizmo previews in Three.js, then commits one semantic vertex command on pointer release. Derived normals/tangents are treated as stale and rebuilt downstream.
+          {snapshotStatus ? (
+            <p role="status" className="text-sm">
+              {snapshotStatus}
             </p>
-          </section>
-        )}
+          ) : null}
+        </div>
 
-        <section className={styles.boundary}>
-          <strong>Ownership boundary</strong>
-          <p>
-            The editor owns selection, local/world gizmo semantics, semantic edit commands, undo/redo, and the versioned scene-snapshot boundary. Snapshot JSON contains only format-neutral hierarchy, transforms, meshes, and vertex attributes; selection, history, topology caches, camera state, and Three.js objects stay transient.
-          </p>
-        </section>
-
-        <button type="button" className={styles.resetButton} onClick={resetScene}>
-          Reset scene
-        </button>
-      </aside>
-    </section>
+        <aside
+          aria-label="Inspector"
+          className="order-3 grid min-w-0 content-start gap-4 lg:order-none lg:col-start-2 xl:col-start-auto"
+        >
+          <h3 className="flex items-baseline justify-between gap-3 text-base font-medium">
+            {selectedNode.name}
+            <span className="text-sm font-normal text-muted-foreground">
+              {selectedNode.mesh ? "Mesh" : "Group"}
+            </span>
+          </h3>
+          <VectorEditor
+            label="Translation"
+            value={selectedNode.transform.translation}
+            step={0.05}
+            onChange={(axis, value) => updateTransformVector("translation", axis, value)}
+          />
+          <VectorEditor
+            label="Rotation (degrees)"
+            value={rotationDegrees}
+            step={1}
+            onChange={(axis, value) => updateTransformVector("rotation", axis, value)}
+          />
+          <VectorEditor
+            label="Scale"
+            value={selectedNode.transform.scale}
+            step={0.05}
+            onChange={(axis, value) => updateTransformVector("scale", axis, value)}
+          />
+          {selectedNode.mesh ? (
+            <section aria-label="Vertex" className="grid gap-3">
+              <div className="flex min-h-10 items-center justify-between gap-3 text-sm">
+                <h4 className="font-medium">
+                  {selectedVertexIndex === null
+                    ? "No vertex selected"
+                    : `Vertex ${selectedVertexIndex}`}
+                </h4>
+                {selectedVertexIndex !== null ? (
+                  <Button size="sm" variant="outline" onClick={() => setSelectedVertexIndex(null)}>
+                    Clear
+                  </Button>
+                ) : null}
+              </div>
+              {selectedVertex ? (
+                <VectorEditor
+                  label="Local position"
+                  value={selectedVertex}
+                  step={0.05}
+                  onChange={updateVertexAxis}
+                />
+              ) : null}
+            </section>
+          ) : null}
+        </aside>
+      </SurfaceContent>
+    </Surface>
   );
 }

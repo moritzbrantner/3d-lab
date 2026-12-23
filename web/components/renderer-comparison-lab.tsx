@@ -1,9 +1,20 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import Link from "next/link";
 import * as THREE from "three";
 import { cubeMesh, validateMesh } from "@/lib/mesh";
-import styles from "./renderer-comparison-lab.module.css";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@moritzbrantner/ui/components/stable/table";
+import { Surface, SurfaceContent, SurfaceHeader, SurfaceTitle } from "@moritzbrantner/ui/shell";
+import { cn } from "@moritzbrantner/ui/lib/cn";
+import { Facts, Lab, Note, Notes, viewportClass } from "./lab";
 
 const comparisonRows = [
   {
@@ -102,97 +113,112 @@ export function RendererComparisonLab() {
   }, []);
 
   return (
-    <article className={styles.comparison}>
-      <section className={styles.heroGrid} aria-labelledby="same-mesh-heading">
-        <div className={styles.stage}>
-          <div ref={viewportRef} className={styles.viewport} aria-label="Three.js rendering of the shared indexed cube" />
-          <p className={styles.caption}>
-            This view uses the same eight positions and 36 indices represented by <code>Mesh::unit_cube()</code> on
-            the Rust side. Three.js is doing the GPU setup behind the scene.
-          </p>
-        </div>
-        <div className={styles.explainer}>
-          <p className="eyebrow">Shared input</p>
-          <h2 id="same-mesh-heading">The mesh model stops before the renderer starts.</h2>
-          <p>
-            <code>cubeMesh</code> and <code>three_d_core::Mesh</code> describe geometry: positions, triangle
-            indices, and optional vertex attributes. Neither model owns a GPU buffer, shader, render pass, or
-            window.
-          </p>
-          <pre className={styles.dataReadout}>{`positions[0] = [-0.5, -0.5, -0.5]\nindices[0..6] = [0, 2, 1, 0, 3, 2]`}</pre>
-          <p className={styles.boundaryNote}>
-            The comparison begins only after that validated mesh crosses into a renderer adapter.
-          </p>
-        </div>
-      </section>
+    <>
+      <Lab
+        id="same-mesh-heading"
+        title="Three.js"
+        viewport={
+          <div
+            ref={viewportRef}
+            className={cn(viewportClass, "h-80 sm:h-80 [&_canvas]:size-full")}
+            role="img"
+            aria-label="Three.js rendering of the shared indexed cube"
+          />
+        }
+        controls={
+          <>
+            <Facts
+              title="The mesh both renderers get"
+              facts={[
+                { label: "Positions", value: cubeMesh.vertices.length },
+                { label: "Indices", value: cubeMesh.indices.length },
+                { label: "positions[0]", value: `[${cubeMesh.vertices[0].join(", ")}]` },
+                { label: "indices[0..6]", value: `[${cubeMesh.indices.slice(0, 6).join(", ")}]` },
+              ]}
+            />
+            <Note title="Geometry only">
+              <p>
+                <code>Mesh::unit_cube()</code> in <code>three-d-core</code> holds the same data. It
+                knows nothing about buffers, shaders or windows.
+              </p>
+            </Note>
+          </>
+        }
+      />
+    </>
+  );
+}
 
-      <section aria-labelledby="api-mapping-heading">
-        <div className={styles.sectionHeading}>
-          <p className="eyebrow">API mapping</p>
-          <h2 id="api-mapping-heading">Three.js compresses several explicit GPU steps into higher-level objects.</h2>
-        </div>
-        <div className={styles.tableWrap}>
-          <table className={styles.comparisonTable}>
-            <thead>
-              <tr>
-                <th scope="col">Concept</th>
-                <th scope="col">Three.js lesson</th>
-                <th scope="col">Native wgpu baseline</th>
-              </tr>
-            </thead>
-            <tbody>
+/** What each API needs for the same indexed draw. */
+export function RendererApiMapping() {
+  return (
+    <>
+      <Surface aria-labelledby="api-mapping-heading" className="grid gap-4">
+        <SurfaceHeader>
+          <SurfaceTitle id="api-mapping-heading">
+            The same steps in Three.js and native wgpu
+          </SurfaceTitle>
+        </SurfaceHeader>
+        <SurfaceContent>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Step</TableHead>
+                <TableHead scope="col">Three.js</TableHead>
+                <TableHead scope="col">Native wgpu</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {comparisonRows.map((row) => (
-                <tr key={row.concept}>
-                  <th scope="row">{row.concept}</th>
-                  <td><code>{row.three}</code></td>
-                  <td><code>{row.wgpu}</code></td>
-                </tr>
+                <TableRow key={row.concept} className="[&>*]:min-w-44 [&>*]:whitespace-normal">
+                  <TableHead scope="row">{row.concept}</TableHead>
+                  <TableCell>
+                    <code className="font-mono text-xs">{row.three}</code>
+                  </TableCell>
+                  <TableCell>
+                    <code className="font-mono text-xs">{row.wgpu}</code>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className={styles.sequence} aria-labelledby="draw-sequence-heading">
-        <div className={styles.sectionHeading}>
-          <p className="eyebrow">Indexed draw sequence</p>
-          <h2 id="draw-sequence-heading">The native path exposes the ordering constraints.</h2>
-        </div>
-        <ol>
-          <li>
-            <strong>Pack.</strong> Convert each renderer-independent <code>Vec3</code> to one tightly packed
-            <code> Float32x3</code> vertex while preserving index order.
-          </li>
-          <li>
-            <strong>Upload.</strong> Create vertex/index buffers plus one column-major view-projection uniform.
-          </li>
-          <li>
-            <strong>Describe.</strong> Bind the vertex layout and WGSL entry points into a render pipeline, then
-            bind the camera uniform at group 0.
-          </li>
-          <li>
-            <strong>Encode.</strong> Begin a render pass, select the pipeline and buffers, then call
-            <code> draw_indexed</code> for the mesh indices.
-          </li>
-          <li>
-            <strong>Submit.</strong> Finish the command encoder and send the command buffer to the queue.
-          </li>
-        </ol>
-      </section>
-
-      <aside className={styles.nextBoundary}>
-        <div>
-          <p className="eyebrow">Projection convention</p>
-          <h2>View semantics can agree even when clip-space depth conventions differ.</h2>
-        </div>
-        <p>
-          The Three.js preview above uses its WebGL renderer, whose projection targets WebGL clip-space depth. The
-          native adapter uses the renderer-independent WebGPU <code>0..1</code> depth projection. Parity tests ask
-          Three.js to build its WebGPU-coordinate-system perspective matrix before comparing it with
-          <code> three-d-camera</code>. The remaining Slice 4 experiment can now focus specifically on browser
-          WebGPU pipeline mechanics instead of camera ambiguity.
-        </p>
-      </aside>
-    </article>
+            </TableBody>
+          </Table>
+        </SurfaceContent>
+      </Surface>
+      <Notes>
+        <Note title="Order of a native draw">
+          <ol className="grid list-decimal gap-1 pl-5 text-muted-foreground">
+            <li>
+              Pack each <code>Vec3</code> into one <code>Float32x3</code> vertex.
+            </li>
+            <li>Upload vertices, indices and one camera matrix.</li>
+            <li>Describe the vertex layout and the WGSL entry points in a pipeline.</li>
+            <li>
+              Begin a render pass, bind everything and call <code>draw_indexed</code>.
+            </li>
+            <li>Finish the encoder and submit it to the queue.</li>
+          </ol>
+        </Note>
+        <Note title="Two depth ranges">
+          <p>
+            WebGL expects clip-space depth from -1 to 1, WebGPU from 0 to 1.{" "}
+            <code>three-d-camera</code> uses the WebGPU range. The parity tests therefore ask
+            Three.js for its WebGPU projection before they compare the matrices.
+          </p>
+        </Note>
+        <Note title="Benchmarks">
+          <p>
+            Pull requests that change the renderer replay two fixed workloads:{" "}
+            <Link className="text-primary underline" href="/renderer-performance/">
+              object and resource reuse
+            </Link>{" "}
+            and{" "}
+            <Link className="text-primary underline" href="/topology-performance/">
+              topology edits
+            </Link>
+            .
+          </p>
+        </Note>
+      </Notes>
+    </>
   );
 }

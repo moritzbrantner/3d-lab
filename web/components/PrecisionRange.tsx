@@ -1,5 +1,8 @@
 "use client";
 
+import { Input } from "@moritzbrantner/ui/components/stable/input";
+import { Label } from "@moritzbrantner/ui/components/stable/label";
+import { cn } from "@moritzbrantner/ui/lib/cn";
 import { useEffect, useId, useRef, useState } from "react";
 import {
   finishNumericDraft,
@@ -28,9 +31,18 @@ export type PrecisionRangeProps = {
 };
 
 export function PrecisionRange({
-  label, value, min, max, step = 1, unit = "", integer = false,
-  disabled = false, className = "control range-control", coarseCommit = "live",
-  onEditStart, onChange,
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  unit = "",
+  integer = false,
+  disabled = false,
+  className,
+  coarseCommit = "live",
+  onEditStart,
+  onChange,
 }: PrecisionRangeProps) {
   const id = useId();
   const [draft, setDraft] = useState<NumericDraft | null>(null);
@@ -42,7 +54,9 @@ export function PrecisionRange({
   const bounds = { min, max, integer };
   const coarseStep = integer
     ? Math.max(1, Math.round(Number.isFinite(step) && step > 0 ? step : 1))
-    : Number.isFinite(step) && step > 0 ? step : 1;
+    : Number.isFinite(step) && step > 0
+      ? step
+      : 1;
   const fineStep = integer ? 1 : Math.min(coarseStep, 1) / 10;
   const displayValue = formatNumericValue(value);
   const visibleDraft = draft?.text ?? displayValue;
@@ -122,19 +136,31 @@ export function PrecisionRange({
   };
 
   return (
-    <div className={className} data-slot="precision-range" role="group" aria-labelledby={`${id}-label`}
-      style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) minmax(5rem, 7rem)", gap: "0.5rem", alignItems: "center" }}>
-      <label id={`${id}-label`} htmlFor={id} style={{ gridColumn: "1" }}>
-        {label}{unit ? ` (${unit})` : ""}
-      </label>
-      <input id={id} type="text" role="spinbutton" inputMode={integer ? "numeric" : "decimal"}
-        value={visibleDraft} disabled={disabled} aria-valuemin={min} aria-valuemax={max}
-        aria-valuenow={value} aria-valuetext={unit ? `${displayValue} ${unit}` : displayValue}
-        aria-invalid={invalid || undefined} aria-describedby={invalid ? `${id}-error` : undefined}
+    <div
+      className={cn("grid grid-cols-[minmax(0,1fr)_6rem] items-center gap-x-3 gap-y-1", className)}
+      data-slot="precision-range"
+      role="group"
+      aria-labelledby={`${id}-label`}
+    >
+      <Label id={`${id}-label`} htmlFor={id}>
+        {label}
+        {unit ? ` (${unit})` : ""}
+      </Label>
+      <Input
+        id={id}
+        type="text"
+        role="spinbutton"
+        inputMode={integer ? "numeric" : "decimal"}
+        value={visibleDraft}
+        disabled={disabled}
+        aria-valuemin={min}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-valuetext={unit ? `${displayValue} ${unit}` : displayValue}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? `${id}-error` : undefined}
         title={`Enter an exact ${integer ? "whole " : ""}number from ${min} to ${max}. Enter applies; Escape cancels. Arrow keys adjust; Shift adjusts faster.`}
-        style={{ gridColumn: "2", width: "100%", minWidth: 0, boxSizing: "border-box", minHeight: "2.25rem", padding: "0.35rem",
-          color: "inherit", background: "transparent", border: "1px solid currentColor", borderRadius: "0.25rem",
-          font: "inherit", fontVariantNumeric: "tabular-nums" }}
+        className="px-2 text-right tabular-nums"
         onFocus={() => {
           editingText.current = true;
           const next = { baseline: value, text: displayValue, dirty: false };
@@ -152,7 +178,11 @@ export function PrecisionRange({
         }}
         onBlur={() => commitText(false)}
         onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || !["Enter", "Escape", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+          if (
+            event.nativeEvent.isComposing ||
+            !["Enter", "Escape", "ArrowUp", "ArrowDown"].includes(event.key)
+          )
+            return;
           event.preventDefault();
           event.stopPropagation();
           if (disabled) return;
@@ -165,10 +195,17 @@ export function PrecisionRange({
           }
           const delta = fineStep * (event.shiftKey ? 10 : 1) * (event.key === "ArrowUp" ? 1 : -1);
           publish(nudgeNumericValue(current, delta, bounds));
-        }} />
-      <input type="range" aria-label={`${label} coarse adjustment${unit ? ` (${unit})` : ""}`}
-        min={min} max={max} step="any" value={visibleCoarse} disabled={disabled}
-        style={{ gridColumn: "1 / -1", width: "100%", minWidth: 0 }}
+        }}
+      />
+      <input
+        type="range"
+        aria-label={`${label} coarse adjustment${unit ? ` (${unit})` : ""}`}
+        min={min}
+        max={max}
+        step="any"
+        value={visibleCoarse}
+        disabled={disabled}
+        className="col-span-2 h-6 w-full min-w-0 cursor-pointer accent-primary disabled:cursor-default disabled:opacity-50"
         onKeyDown={(event) => {
           if (!["ArrowLeft", "ArrowDown", "ArrowRight", "ArrowUp"].includes(event.key)) return;
           event.preventDefault();
@@ -182,10 +219,13 @@ export function PrecisionRange({
         onChange={(event) => {
           const raw = Number(event.currentTarget.value);
           if (Number.isFinite(raw)) previewCoarse(quantizeCoarseValue(raw, coarseStep, bounds));
-        }} />
-      {invalid && <span id={`${id}-error`} role="status" style={{ gridColumn: "1 / -1" }}>
-        Enter a finite {integer ? "whole " : ""}number from {min} to {max}.
-      </span>}
+        }}
+      />
+      {invalid && (
+        <span id={`${id}-error`} role="status" className="col-span-2 text-xs text-destructive">
+          Enter a finite {integer ? "whole " : ""}number from {min} to {max}.
+        </span>
+      )}
     </div>
   );
 }

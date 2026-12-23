@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { subdividedPlane, validateMesh, type IndexedMesh } from "./mesh";
-import {
-  performMeshTopologyOperation,
-  type MeshTopologyOperation,
-} from "./scene-editor-topology";
+import { performMeshTopologyOperation, type MeshTopologyOperation } from "./scene-editor-topology";
 import {
   TOPOLOGY_TRIANGLE_CHUNK_SIZE,
   applyPersistentMeshTopologyDelta,
@@ -23,7 +20,10 @@ function expectMeshEqual(actual: IndexedMesh, expected: IndexedMesh): void {
 
 function runEquivalent(mesh: IndexedMesh, operation: MeshTopologyOperation) {
   const legacy = performMeshTopologyOperation(mesh, operation);
-  const persistent = performPersistentMeshTopologyOperation(createPersistentMeshTopology(mesh), operation);
+  const persistent = performPersistentMeshTopologyOperation(
+    createPersistentMeshTopology(mesh),
+    operation,
+  );
   const materialized = materializePersistentMeshTopology(persistent.topology).mesh;
   expectMeshEqual(materialized, legacy.mesh);
   return persistent;
@@ -36,13 +36,19 @@ describe("persistent editor topology", () => {
     const triangle = persistentTriangleAt(topology, 77);
     const edge = [triangle[0], triangle[1]] as const;
     const index = createPersistentMeshTopologyIndex(topology);
-    const persistent = performPersistentMeshTopologyOperation(topology, { kind: "split-edge", edge }, index);
+    const persistent = performPersistentMeshTopologyOperation(
+      topology,
+      { kind: "split-edge", edge },
+      index,
+    );
     const legacy = performMeshTopologyOperation(mesh, { kind: "split-edge", edge });
 
     expectMeshEqual(materializePersistentMeshTopology(persistent.topology).mesh, legacy.mesh);
     expect(persistent.observations.vertexReferencesCopied).toBe(0);
     expect(persistent.observations.authoredAttributeReferencesCopied).toBe(0);
-    expect(persistent.observations.indexValuesCopied).toBeLessThanOrEqual(TOPOLOGY_TRIANGLE_CHUNK_SIZE * 3 * 2);
+    expect(persistent.observations.indexValuesCopied).toBeLessThanOrEqual(
+      TOPOLOGY_TRIANGLE_CHUNK_SIZE * 3 * 2,
+    );
     expect(persistent.topology.vertexChunks[0]).toBe(mesh.vertices);
   });
 
@@ -55,7 +61,9 @@ describe("persistent editor topology", () => {
       const persistent = runEquivalent(mesh, operation);
       expect(persistent.observations.vertexReferencesCopied).toBe(0);
       expect(persistent.observations.authoredAttributeReferencesCopied).toBe(0);
-      expect(persistent.observations.indexValuesCopied).toBeLessThanOrEqual(TOPOLOGY_TRIANGLE_CHUNK_SIZE * 3);
+      expect(persistent.observations.indexValuesCopied).toBeLessThanOrEqual(
+        TOPOLOGY_TRIANGLE_CHUNK_SIZE * 3,
+      );
     }
   });
 

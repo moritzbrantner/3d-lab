@@ -19,7 +19,11 @@ describe("persistent topology adjacency", () => {
     expect(firstLookup.observations.buildCount).toBe(1);
     expect(firstLookup.observations.triangleVisits).toBe(initial.triangleCount);
 
-    const split = performPersistentMeshTopologyOperation(initial, { kind: "split-edge", edge: firstEdge }, firstLookup.index);
+    const split = performPersistentMeshTopologyOperation(
+      initial,
+      { kind: "split-edge", edge: firstEdge },
+      firstLookup.index,
+    );
     const splitMaintenance = inheritPersistentTopologyAdjacency(initial, split.topology);
     expect(splitMaintenance.buildCount).toBe(0);
     expect(splitMaintenance.triangleVisits).toBeLessThan(600);

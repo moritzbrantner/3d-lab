@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { viewportGrid } from "@/lib/three-resources";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import {
@@ -12,10 +13,14 @@ import {
   type InspectionCharacterInstance,
 } from "@moritzbrantner/three-d-renderer/inspection-character";
 import { PrecisionRange } from "./PrecisionRange";
-import styles from "./character-rig-lab.module.css";
+import { Button } from "@moritzbrantner/ui/components/stable/button";
+import { Choice, Facts, Lab, Note, viewportClass } from "./lab";
 
 const FIGURE_URL = "../fixtures/rigged-figure.glb";
-const FIGURE_PIN = { sha256: "d6be85417d3e256861ee733eea6916093a7af7c79c16366181fd8abcaeb38cf5", byteLength: 50116 };
+const FIGURE_PIN = {
+  sha256: "d6be85417d3e256861ee733eea6916093a7af7c79c16366181fd8abcaeb38cf5",
+  byteLength: 50116,
+};
 
 type TargetId = "foot" | "hand" | "look";
 type Vec3 = [number, number, number];
@@ -39,19 +44,31 @@ function layersOf(settings: Settings): IkLayer[] {
   const slope = (settings.slopeDegrees * Math.PI) / 180;
   return [
     {
-      kind: "limb", joints: ["leg_joint_L_1", "leg_joint_L_2", "leg_joint_L_3"],
-      target: settings.targets.foot, pole: [0.08, 0.4, 0.6], maxReach: 0.999,
+      kind: "limb",
+      joints: ["leg_joint_L_1", "leg_joint_L_2", "leg_joint_L_3"],
+      target: settings.targets.foot,
+      pole: [0.08, 0.4, 0.6],
+      maxReach: 0.999,
       align: { localAxis: FOOT_UP_LOCAL, direction: [0, Math.cos(slope), -Math.sin(slope)] },
       weight: settings.weights.foot,
     },
     {
-      kind: "limb", joints: ["arm_joint_R_1", "arm_joint_R_2", "arm_joint_R_3"],
-      target: settings.targets.hand, pole: [-0.35, 0.9, -0.6], maxReach: 0.999,
+      kind: "limb",
+      joints: ["arm_joint_R_1", "arm_joint_R_2", "arm_joint_R_3"],
+      target: settings.targets.hand,
+      pole: [-0.35, 0.9, -0.6],
+      maxReach: 0.999,
       weight: settings.weights.hand,
     },
     {
-      kind: "lookAt", joints: [["neck_joint_1", 0.5], ["neck_joint_2", 1]],
-      forward: HEAD_FORWARD_LOCAL, target: settings.targets.look, maxAngle: settings.maxAngle,
+      kind: "lookAt",
+      joints: [
+        ["neck_joint_1", 0.5],
+        ["neck_joint_2", 1],
+      ],
+      forward: HEAD_FORWARD_LOCAL,
+      target: settings.targets.look,
+      maxAngle: settings.maxAngle,
       weight: settings.weights.look,
     },
   ];
@@ -135,18 +152,25 @@ export function LayeredIkLab() {
         const response = await fetch(FIGURE_URL);
         if (!response.ok) throw new Error(`RiggedFigure fixture: HTTP ${response.status}`);
         const asset = await adaptPinnedCharacterSource(await response.arrayBuffer(), FIGURE_PIN);
-        if (cancelled) { asset.dispose(); return; }
+        if (cancelled) {
+          asset.dispose();
+          return;
+        }
 
-        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+        const renderer = new THREE.WebGLRenderer({
+          canvas,
+          antialias: true,
+          alpha: true,
+          preserveDrawingBuffer: true,
+        });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0c111a);
         scene.add(new THREE.HemisphereLight(0xe6efff, 0x263044, 2.6));
         const key = new THREE.DirectionalLight(0xffffff, 3);
         key.position.set(2, 4, 3);
         scene.add(key);
-        scene.add(new THREE.GridHelper(2, 20, 0x334155, 0x1e293b));
+        scene.add(viewportGrid(2, 20));
 
         const camera = new THREE.PerspectiveCamera(38, 1, 0.02, 50);
         camera.position.set(1.4, 1.2, 2.1);
@@ -161,7 +185,10 @@ export function LayeredIkLab() {
 
         const markers = {} as Record<TargetId, THREE.Mesh>;
         for (const { id, color } of TARGETS) {
-          const marker = new THREE.Mesh(new THREE.SphereGeometry(0.025, 16, 12), new THREE.MeshBasicMaterial({ color, depthTest: false }));
+          const marker = new THREE.Mesh(
+            new THREE.SphereGeometry(0.025, 16, 12),
+            new THREE.MeshBasicMaterial({ color, depthTest: false }),
+          );
           marker.renderOrder = 2;
           marker.userData.target = id;
           markers[id] = marker;
@@ -169,13 +196,18 @@ export function LayeredIkLab() {
         }
         const gizmo = new TransformControls(camera, canvas);
         gizmo.setSize(0.7);
-        gizmo.addEventListener("dragging-changed", (event) => { orbit.enabled = !event.value; });
+        gizmo.addEventListener("dragging-changed", (event) => {
+          orbit.enabled = !event.value;
+        });
         gizmo.addEventListener("objectChange", () => {
           const object = gizmo.object;
           const current = settingsRef.current;
           if (!object || !current) return;
           const id = object.userData.target as TargetId;
-          apply({ ...current, targets: { ...current.targets, [id]: object.position.toArray() as Vec3 } });
+          apply({
+            ...current,
+            targets: { ...current.targets, [id]: object.position.toArray() as Vec3 },
+          });
         });
         scene.add(gizmo.getHelper());
 
@@ -184,7 +216,10 @@ export function LayeredIkLab() {
         const pick = (event: PointerEvent) => {
           if (gizmo.dragging) return;
           const rect = canvas.getBoundingClientRect();
-          const pointer = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+          const pointer = new THREE.Vector2(
+            ((event.clientX - rect.left) / rect.width) * 2 - 1,
+            -((event.clientY - rect.top) / rect.height) * 2 + 1,
+          );
           raycaster.setFromCamera(pointer, camera);
           const hit = raycaster.intersectObjects(Object.values(markers))[0];
           if (hit) setSelected(hit.object.userData.target as TargetId);
@@ -202,7 +237,21 @@ export function LayeredIkLab() {
         resizeObserver.observe(canvas);
         resize();
 
-        runtime = { renderer, scene, camera, orbit, gizmo, markers, asset, instance, frameId: 0, resizeObserver, removePick: () => canvas.removeEventListener("pointerdown", pick), playing: false, time: 0.5 };
+        runtime = {
+          renderer,
+          scene,
+          camera,
+          orbit,
+          gizmo,
+          markers,
+          asset,
+          instance,
+          frameId: 0,
+          resizeObserver,
+          removePick: () => canvas.removeEventListener("pointerdown", pick),
+          playing: false,
+          time: 0.5,
+        };
         runtimeRef.current = runtime;
 
         // Start each target from the sampled pose so the first solve is a small correction.
@@ -275,67 +324,123 @@ export function LayeredIkLab() {
   const outcome = report[index];
 
   return (
-    <section className={styles.lab} aria-labelledby="layered-ik-heading">
-      <div className={styles.viewportPanel}>
-        <div className={styles.headingRow}>
-          <div>
-            <p className="eyebrow">Layered IK over a sampled clip</p>
-            <h2 id="layered-ik-heading">Drag a target; Rust corrects the pose without touching the clip.</h2>
-          </div>
-          <p>Click a marker to select it. Foot, hand and look-at layers are solved in order by <code>three_d_animation::ik</code> through the character WASM bridge.</p>
-        </div>
-        <canvas ref={canvasRef} className={styles.canvas} aria-label="RiggedFigure with layered IK targets" />
-        {error ? <p role="alert">{error}</p> : null}
-      </div>
-      <aside className={styles.controlsPanel}>
-        <div>
-          <span className={styles.sectionLabel}>Target</span>
-          <div className={styles.segmented} role="group" aria-label="IK target">
-            {TARGETS.map(({ id, label }) => (
-              <button key={id} type="button" aria-pressed={selected === id} onClick={() => setSelected(id)}>{label}</button>
-            ))}
-          </div>
-        </div>
-        {settings && target ? (
-          <>
-            {(["X", "Y", "Z"] as const).map((axis, i) => (
-              <PrecisionRange key={`${selected}-${axis}`} className={styles.rangeControl} label={`${axis} (character space)`}
-                value={target[i]} min={-1.5} max={2} step={0.001} unit="m"
-                onChange={(value) => editTarget(selected, i, value)} />
-            ))}
-            <PrecisionRange className={styles.rangeControl} label="Layer weight" value={settings.weights[selected]}
-              min={0} max={1} step={0.01}
-              onChange={(value) => apply({ ...settings, weights: { ...settings.weights, [selected]: value } })} />
-            {selected === "foot" ? (
-              <PrecisionRange className={styles.rangeControl} label="Ground slope" value={settings.slopeDegrees}
-                min={-30} max={30} step={0.5} unit="°"
-                onChange={(value) => apply({ ...settings, slopeDegrees: value })} />
+    <Lab
+      id="layered-ik-heading"
+      title="Reach for a target while the clip plays"
+      description="Drag a marker. Rust corrects foot, hand and head in that order and leaves the clip untouched."
+      viewport={
+        <>
+          <canvas
+            ref={canvasRef}
+            className={viewportClass}
+            aria-label="RiggedFigure with layered IK targets"
+          />
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </>
+      }
+      controls={
+        <>
+          <Choice
+            label="IK target"
+            value={selected}
+            options={TARGETS.map(({ id, label }) => ({ value: id, label }))}
+            onChange={setSelected}
+          />
+          {settings && target ? (
+            <>
+              {(["X", "Y", "Z"] as const).map((axis, i) => (
+                <PrecisionRange
+                  key={`${selected}-${axis}`}
+                  label={`${axis} (character space)`}
+                  value={target[i]}
+                  min={-1.5}
+                  max={2}
+                  step={0.001}
+                  unit="m"
+                  onChange={(value) => editTarget(selected, i, value)}
+                />
+              ))}
+              <PrecisionRange
+                label="Layer weight"
+                value={settings.weights[selected]}
+                min={0}
+                max={1}
+                step={0.01}
+                onChange={(value) =>
+                  apply({ ...settings, weights: { ...settings.weights, [selected]: value } })
+                }
+              />
+              {selected === "foot" ? (
+                <PrecisionRange
+                  label="Ground slope"
+                  value={settings.slopeDegrees}
+                  min={-30}
+                  max={30}
+                  step={0.5}
+                  unit="°"
+                  onChange={(value) => apply({ ...settings, slopeDegrees: value })}
+                />
+              ) : null}
+              {selected === "look" ? (
+                <PrecisionRange
+                  label="Max aim angle"
+                  value={settings.maxAngle}
+                  min={0}
+                  max={Math.PI}
+                  step={0.01}
+                  unit="rad"
+                  onChange={(value) => apply({ ...settings, maxAngle: value })}
+                />
+              ) : null}
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">Loading</p>
+          )}
+          <div data-testid="ik-report" className="grid gap-2">
+            <Facts
+              title="Result"
+              facts={TARGETS.map(({ id, label }, i) => ({
+                label,
+                value: report[i]
+                  ? `${report[i].status}, ${report[i].residual.toFixed(4)} ${id === "look" ? "rad" : "m"} off`
+                  : "none",
+              }))}
+            />
+            {outcome?.status === "clamped" ? (
+              <p className="text-sm text-muted-foreground">
+                The target is out of reach or beyond the angle limit. This is the closest allowed
+                pose.
+              </p>
             ) : null}
-            {selected === "look" ? (
-              <PrecisionRange className={styles.rangeControl} label="Max aim angle" value={settings.maxAngle}
-                min={0} max={Math.PI} step={0.01} unit="rad"
-                onChange={(value) => apply({ ...settings, maxAngle: value })} />
-            ) : null}
-          </>
-        ) : <strong>Loading…</strong>}
-        <div data-testid="ik-report">
-          <span className={styles.sectionLabel}>Solve</span>
-          {TARGETS.map(({ id, label }, i) => (
-            <p key={id}>{label}: <strong>{report[i]?.status ?? "–"}</strong>{report[i] ? ` · residual ${report[i].residual.toFixed(4)}${id === "look" ? " rad" : " m"}` : ""}</p>
-          ))}
-          {outcome?.status === "clamped" ? <p>Out of reach or beyond the angle limit; the closest permitted pose is shown.</p> : null}
-        </div>
-        <PrecisionRange className={styles.rangeControl} label="Clip time" value={time} min={0} max={1.25} step={0.001} unit="s"
-          onEditStart={() => { if (runtimeRef.current) runtimeRef.current.playing = false; setPlaying(false); }}
-          onChange={seek} />
-        <button type="button" className={styles.primaryButton} onClick={togglePlaying} disabled={!settings}>
-          {playing ? "Pause clip" : "Play clip"}
-        </button>
-        <div className={styles.boundary}>
-          <strong>Ownership</strong>
-          <p>Targets are explicit caller inputs; no ground or physics query happens here. Weight 0 leaves the sampled pose bit-identical. Khronos RiggedFigure, CC-BY 4.0 © 2017 Cesium.</p>
-        </div>
-      </aside>
-    </section>
+          </div>
+          <Button onClick={togglePlaying} disabled={!settings}>
+            {playing ? "Pause clip" : "Play clip"}
+          </Button>
+          <PrecisionRange
+            label="Clip time"
+            value={time}
+            min={0}
+            max={1.25}
+            step={0.001}
+            unit="s"
+            onEditStart={() => {
+              if (runtimeRef.current) runtimeRef.current.playing = false;
+              setPlaying(false);
+            }}
+            onChange={seek}
+          />
+          <Note title="Solved in WebAssembly">
+            <p>
+              <code>three_d_animation::ik</code> solves all three layers. A weight of 0 leaves the
+              pose exactly as sampled. Model: Khronos RiggedFigure, CC-BY 4.0, 2017 Cesium.
+            </p>
+          </Note>
+        </>
+      }
+    />
   );
 }

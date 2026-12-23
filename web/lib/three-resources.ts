@@ -1,4 +1,13 @@
+import { GridHelper } from "three";
 import type { BufferGeometry, Material, Object3D } from "three";
+
+/** Ground grid that reads on the light and the dark theme. */
+export function viewportGrid(size: number, divisions: number): GridHelper {
+  const grid = new GridHelper(size, divisions, 0x7a879b, 0x7a879b);
+  grid.material.transparent = true;
+  grid.material.opacity = 0.45;
+  return grid;
+}
 
 type Renderable = Object3D & {
   isMesh?: boolean;
@@ -19,7 +28,9 @@ export function disposeRenderableResources(root: Object3D): void {
     const renderable = object as Renderable;
     if (!renderable.isMesh && !renderable.isLine && !renderable.isPoints) return;
     geometries.add(renderable.geometry);
-    const entries = Array.isArray(renderable.material) ? renderable.material : [renderable.material];
+    const entries = Array.isArray(renderable.material)
+      ? renderable.material
+      : [renderable.material];
     entries.forEach((material) => materials.add(material));
   });
   geometries.forEach((geometry) => geometry.dispose());

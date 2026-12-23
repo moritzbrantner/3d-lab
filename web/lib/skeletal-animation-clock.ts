@@ -52,7 +52,11 @@ export function createClipClock(time: number, duration = TEACHING_CLIP_DURATION)
  * Sets the clock to an exact time (scrub, pause sync) and restarts the publish
  * window. The time is clamped to `[0, duration]`, never wrapped.
  */
-export function setClipClockTime(clock: ClipClock, time: number, duration = TEACHING_CLIP_DURATION): void {
+export function setClipClockTime(
+  clock: ClipClock,
+  time: number,
+  duration = TEACHING_CLIP_DURATION,
+): void {
   clock.time = clampClipTime(time, duration);
   clock.sinceLastPublish = 0;
   clock.finished = false;
@@ -76,11 +80,18 @@ export function prepareClipPlayback(clock: ClipClock, options: ClipClockOptions 
  * Advances renderer time by one frame. Returns true when enough clip time has
  * elapsed since the last publish that React readouts should be refreshed.
  */
-export function advanceClipClock(clock: ClipClock, frameDeltaSeconds: number, options: ClipClockOptions = {}): boolean {
+export function advanceClipClock(
+  clock: ClipClock,
+  frameDeltaSeconds: number,
+  options: ClipClockOptions = {},
+): boolean {
   const duration = options.duration ?? TEACHING_CLIP_DURATION;
   const publishInterval = options.publishInterval ?? CLIP_UI_PUBLISH_INTERVAL;
   const maxFrameDelta = options.maxFrameDelta ?? MAX_CLIP_FRAME_DELTA;
-  const delta = Math.min(Math.max(Number.isFinite(frameDeltaSeconds) ? frameDeltaSeconds : 0, 0), maxFrameDelta);
+  const delta = Math.min(
+    Math.max(Number.isFinite(frameDeltaSeconds) ? frameDeltaSeconds : 0, 0),
+    maxFrameDelta,
+  );
 
   const { start, end } = options.range ?? { start: 0, end: duration };
   const span = end - start;

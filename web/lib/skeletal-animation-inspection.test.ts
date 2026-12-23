@@ -22,7 +22,9 @@ import {
 describe("joint hierarchy", () => {
   test("empty query lists the whole hierarchy with depths", () => {
     expect(filterJointTree(TEACHING_JOINTS, "").map((row) => [row.name, row.depth])).toEqual([
-      ["Shoulder", 0], ["Elbow", 1], ["Wrist", 2],
+      ["Shoulder", 0],
+      ["Elbow", 1],
+      ["Wrist", 2],
     ]);
   });
 
@@ -30,7 +32,9 @@ describe("joint hierarchy", () => {
     const rows = filterJointTree(TEACHING_JOINTS, "  WRI ");
     expect(rows.map((row) => row.name)).toEqual(["Shoulder", "Elbow", "Wrist"]);
     expect(rows.map((row) => row.matches)).toEqual([false, false, true]);
-    expect(filterJointTree(TEACHING_JOINTS, "shoulder").map((row) => row.name)).toEqual(["Shoulder"]);
+    expect(filterJointTree(TEACHING_JOINTS, "shoulder").map((row) => row.name)).toEqual([
+      "Shoulder",
+    ]);
     expect(filterJointTree(TEACHING_JOINTS, "nothing")).toEqual([]);
   });
 
@@ -54,7 +58,9 @@ describe("local and model-space readouts", () => {
     const pose = sampleTeachingPose(0.7);
     const readout = buildTeachingSkinningReadout(pose, 0.5);
     jointTransforms(pose).forEach((joint, index) => {
-      joint.model.position.forEach((value, axis) => expect(value).toBeCloseTo(readout.jointOrigins[index][axis], 9));
+      joint.model.position.forEach((value, axis) =>
+        expect(value).toBeCloseTo(readout.jointOrigins[index][axis], 9),
+      );
     });
   });
 
@@ -125,7 +131,9 @@ describe("skin weights", () => {
 
   test("heat colour grows with the selected joint's weight", () => {
     const [low, high] = [teachingVertices(0.1)[6], teachingVertices(0.9)[6]];
-    expect(vertexWeightColor("selected", high, 1)[0]).toBeGreaterThan(vertexWeightColor("selected", low, 1)[0]);
+    expect(vertexWeightColor("selected", high, 1)[0]).toBeGreaterThan(
+      vertexWeightColor("selected", low, 1)[0],
+    );
     expect(vertexWeightColor("off", low, 1)).toEqual(vertexWeightColor("off", high, 0));
   });
 });
@@ -138,11 +146,17 @@ describe("viewport picking", () => {
   ];
 
   test("prefers the joint over a vertex beneath it", () => {
-    expect(pickNearestScreenPoint(points, { x: 103, y: 100 })).toMatchObject({ kind: "joint", id: 1 });
+    expect(pickNearestScreenPoint(points, { x: 103, y: 100 })).toMatchObject({
+      kind: "joint",
+      id: 1,
+    });
   });
 
   test("picks the nearest vertex away from joints and nothing outside the radius", () => {
-    expect(pickNearestScreenPoint(points, { x: 296, y: 303 })).toMatchObject({ kind: "vertex", id: 7 });
+    expect(pickNearestScreenPoint(points, { x: 296, y: 303 })).toMatchObject({
+      kind: "vertex",
+      id: 7,
+    });
     expect(pickNearestScreenPoint(points, { x: 200, y: 200 })).toBeNull();
   });
 });

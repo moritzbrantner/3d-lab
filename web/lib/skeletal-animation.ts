@@ -115,14 +115,8 @@ export function buildTeachingSkinningReadout(
   const tipBind = middleBind.clone().multiply(translation(1.5));
 
   const rootWorld = translation(-1.5).multiply(rotationZ(pose.shoulder));
-  const middleWorld = rootWorld
-    .clone()
-    .multiply(translation(1.5))
-    .multiply(rotationZ(pose.elbow));
-  const tipWorld = middleWorld
-    .clone()
-    .multiply(translation(1.5))
-    .multiply(rotationZ(pose.wrist));
+  const middleWorld = rootWorld.clone().multiply(translation(1.5)).multiply(rotationZ(pose.elbow));
+  const tipWorld = middleWorld.clone().multiply(translation(1.5)).multiply(rotationZ(pose.wrist));
 
   const skinMatrices = [
     skinMatrix(rootWorld, rootBind.clone().invert()),

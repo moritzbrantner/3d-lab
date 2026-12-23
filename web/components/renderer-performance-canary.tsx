@@ -1,5 +1,8 @@
 "use client";
 
+// The evidence workflows also build this file inside the base revision to replay one workload.
+// Keep it free of components from the site around it.
+
 import { useEffect, useRef, useState } from "react";
 import {
   createThreeSceneRenderer,
@@ -44,18 +47,25 @@ const SPECIAL_NODE_COUNT = 24;
 const RESOURCE_EVICTION_FRAME = 20;
 const COLUMNS = 16;
 
-const VIEW_MATRIX: Matrix4Values = [
-  1, 0, 0, 0,
-  0, 1, 0, 0,
-  0, 0, 1, 0,
-  0, 0, -20, 1,
-];
+const VIEW_MATRIX: Matrix4Values = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, -20, 1];
 
 const PROJECTION_MATRIX: Matrix4Values = [
-  1 / 12, 0, 0, 0,
-  0, 1 / 8, 0, 0,
-  0, 0, 1 / (0.1 - 100), 0,
-  0, 0, 0.1 / (0.1 - 100), 1,
+  1 / 12,
+  0,
+  0,
+  0,
+  0,
+  1 / 8,
+  0,
+  0,
+  0,
+  0,
+  1 / (0.1 - 100),
+  0,
+  0,
+  0,
+  0.1 / (0.1 - 100),
+  1,
 ];
 
 const EXPECTED_TOTALS: RendererWorkObservations = {
@@ -239,13 +249,24 @@ export function RendererPerformanceCanary() {
   };
 
   return (
-    <section aria-labelledby="renderer-performance-heading">
-      <h2 id="renderer-performance-heading">Reusable renderer performance canary</h2>
+    <section
+      className="grid justify-items-start gap-4 text-sm leading-6"
+      aria-labelledby="renderer-performance-heading"
+    >
+      <h2 className="text-base font-medium" id="renderer-performance-heading">
+        Reusable renderer performance canary
+      </h2>
       <p>
-        The workload renders {FRAME_COUNT} deterministic frames over {NODE_COUNT} scene nodes. One frame removes the
-        final users of a geometry and material, then the next frame restores them, so reuse and eviction stay visible.
+        The workload renders {FRAME_COUNT} deterministic frames over {NODE_COUNT} scene nodes. One
+        frame removes the final users of a geometry and material, then the next frame restores them,
+        so reuse and eviction stay visible.
       </p>
-      <button type="button" onClick={run} disabled={state.status === "booting" || state.status === "running"}>
+      <button
+        type="button"
+        className="min-h-10 rounded-md bg-primary px-4 font-medium text-primary-foreground disabled:opacity-50"
+        onClick={run}
+        disabled={state.status === "booting" || state.status === "running"}
+      >
         Run renderer canary
       </button>
       <p data-testid="renderer-canary-status">Status: {state.status}</p>
@@ -254,9 +275,15 @@ export function RendererPerformanceCanary() {
         width={960}
         height={540}
         style={{ width: "100%", maxWidth: 960, height: "auto", display: "block" }}
+        aria-label="Benchmark output"
       />
-      <pre data-testid="renderer-canary-observations">
-        {state.totals ? JSON.stringify(state.totals, null, 2) : "No renderer work observations captured yet."}
+      <pre
+        className="max-w-full overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs"
+        data-testid="renderer-canary-observations"
+      >
+        {state.totals
+          ? JSON.stringify(state.totals, null, 2)
+          : "No renderer work observations captured yet."}
       </pre>
       {state.error ? <p role="alert">{state.error}</p> : null}
     </section>

@@ -11,6 +11,12 @@
 - Keep inspectors concise and contextual. They expose exact state and secondary operations; they do not displace the viewport with explanatory or dashboard-style chrome.
 - Protect browser-dependent picking, clipping, gizmo placement, viewport alignment, and pointer behavior with focused browser evidence when those properties are part of the contract.
 
+## Website
+
+`web/` uses the stack shared by all labs: a Next.js static export with React, TypeScript, Tailwind 4 and `@moritzbrantner/ui`, and Bun for installs, scripts and unit tests. The shared frame is described in [project sites](https://github.com/moritzbrantner/ui/blob/main/docs/project-sites.md).
+
+`web/app/renderer-performance`, `web/app/topology-performance` and their canary components are copied into older revisions by the runtime-evidence workflows. Keep them free of `ui` and site component imports.
+
 ## Authority boundaries
 
 - Rust crates remain renderer-independent owners of their documented geometry, transform, animation, camera, asset, and LOD semantics.

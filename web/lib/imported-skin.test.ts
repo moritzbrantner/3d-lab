@@ -22,7 +22,10 @@ if (typeof globalThis.ProgressEvent === "undefined") {
   });
 }
 
-const fixturePath = new URL("../../fixtures/catalog/khronos-simpleskin-embedded.gltf", import.meta.url);
+const fixturePath = new URL(
+  "../../fixtures/catalog/khronos-simpleskin-embedded.gltf",
+  import.meta.url,
+);
 
 async function parseFixture() {
   const source = await Bun.file(fixturePath).text();
@@ -32,7 +35,8 @@ async function parseFixture() {
 function firstSkinned(root: THREE.Object3D): THREE.SkinnedMesh {
   let result: THREE.SkinnedMesh | null = null;
   root.traverse((object) => {
-    if (!result && (object as THREE.SkinnedMesh).isSkinnedMesh) result = object as THREE.SkinnedMesh;
+    if (!result && (object as THREE.SkinnedMesh).isSkinnedMesh)
+      result = object as THREE.SkinnedMesh;
   });
   if (!result) throw new Error("fixture has no SkinnedMesh");
   return result;
@@ -62,7 +66,9 @@ describe("canonical imported skinned glTF", () => {
     expect(imported.materialDraws).toBe(1);
     expect(imported.skinIndexBytesPerVertex).toBe(4);
     expect(imported.mesh.geometry.getAttribute("skinIndex").array).toBeInstanceOf(Uint8Array);
-    expect(SIMPLE_SKIN_SOURCE.sha256).toBe("7d0c3f48d0510d101269cb4fdd3ee035eaada0e04809a0899e0b4cfe8c38e68f");
+    expect(SIMPLE_SKIN_SOURCE.sha256).toBe(
+      "7d0c3f48d0510d101269cb4fdd3ee035eaada0e04809a0899e0b4cfe8c38e68f",
+    );
     imported.dispose();
   });
 
@@ -92,7 +98,9 @@ describe("canonical imported skinned glTF", () => {
 
     imported.dispose();
     referenceMesh.geometry.dispose();
-    const materials = Array.isArray(referenceMesh.material) ? referenceMesh.material : [referenceMesh.material];
+    const materials = Array.isArray(referenceMesh.material)
+      ? referenceMesh.material
+      : [referenceMesh.material];
     materials.forEach((material) => material.dispose());
     referenceMesh.skeleton.dispose();
   });

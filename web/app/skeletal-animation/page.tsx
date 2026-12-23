@@ -1,32 +1,26 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { CharacterRigLab } from "@/components/character-rig-lab";
 import { ImportedSkinLab } from "@/components/imported-skin-lab";
 import { LayeredIkLab } from "@/components/layered-ik-lab";
 import { SkeletalAnimationLab } from "@/components/skeletal-animation-lab";
-import styles from "@/components/skeletal-animation-lab.module.css";
+import { LabPage } from "@/components/lab";
 
 export const metadata: Metadata = {
-  title: "Skeletal Animation Deep Dive | 3D Lab",
+  title: "Skeletal animation",
   description:
-    "Interactive 3D character rig plus explanations of skeleton hierarchies, bind poses, inverse bind matrices, linear blend skinning, animation evaluation, and glTF model assembly.",
+    "Play and inspect skinned characters, layered inverse kinematics and linear blend skinning.",
 };
 
-export default function SkeletalAnimationPage() {
+export default function Page() {
   return (
-    <main>
-      <header className="hero">
-        <p className="eyebrow">3d-lab / skeletal animation deep dive</p>
-        <h1>Move a real 3D rig, then inspect the math underneath it.</h1>
-        <p className="lede">
-          Start with a playable humanoid hierarchy you can orbit, scrub and animate. Then use the deliberately small three-joint teaching model to trace local bone transforms through world matrices, inverse bind matrices, weighted skinning, GPU-ready joint palettes, and glTF references.
-        </p>
-        <Link href="/" className={styles.backLink}>← Back to 3D fundamentals</Link>
-      </header>
+    <LabPage
+      title="From joints to a moving body"
+      description="Play a character, pull its hands and feet, then follow the math on three joints."
+    >
       <CharacterRigLab />
-      <ImportedSkinLab />
       <LayeredIkLab />
       <SkeletalAnimationLab />
-    </main>
+      <ImportedSkinLab />
+    </LabPage>
   );
 }

@@ -22,25 +22,43 @@ describe("scene editor command log", () => {
     expect(log.cursor).toBe(1);
     expect(log.entries[0]).not.toHaveProperty("scene");
     expect(log.scene.nodes.find((node) => node.id === "side")).toBe(sideBefore);
-    expect(log.scene.nodes.find((node) => node.id === "mast")?.transform.translation).toEqual([0.5, 1, 0]);
+    expect(log.scene.nodes.find((node) => node.id === "mast")?.transform.translation).toEqual([
+      0.5, 1, 0,
+    ]);
     expect(canUndoEditorCommand(log)).toBe(true);
     expect(canRedoEditorCommand(log)).toBe(false);
 
     log = undoEditorCommand(log);
     expect(log.cursor).toBe(0);
-    expect(log.scene.nodes.find((node) => node.id === "mast")?.transform.translation).toEqual([0.35, 0.7, 0]);
+    expect(log.scene.nodes.find((node) => node.id === "mast")?.transform.translation).toEqual([
+      0.35, 0.7, 0,
+    ]);
     expect(canRedoEditorCommand(log)).toBe(true);
 
     log = redoEditorCommand(log);
     expect(log.cursor).toBe(1);
-    expect(log.scene.nodes.find((node) => node.id === "mast")?.transform.translation).toEqual([0.5, 1, 0]);
+    expect(log.scene.nodes.find((node) => node.id === "mast")?.transform.translation).toEqual([
+      0.5, 1, 0,
+    ]);
     expect(() => validateEditorScene(log.scene)).not.toThrow();
   });
 
   test("vertex undo restores the exact derived attribute state by reference", () => {
-    const normals = [[0, 0, 1], [0, 0, 1], [0, 0, 1]] as const;
-    const tangents = [[1, 0, 0, 1], [1, 0, 0, 1], [1, 0, 0, 1]] as const;
-    const uvs = [[0, 0], [1, 0], [0, 1]] as const;
+    const normals = [
+      [0, 0, 1],
+      [0, 0, 1],
+      [0, 0, 1],
+    ] as const;
+    const tangents = [
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+      [1, 0, 0, 1],
+    ] as const;
+    const uvs = [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+    ] as const;
     const scene: EditorScene = {
       nodes: [
         {
@@ -49,7 +67,11 @@ describe("scene editor command log", () => {
           parent: null,
           transform: { translation: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
           mesh: {
-            vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+            vertices: [
+              [0, 0, 0],
+              [1, 0, 0],
+              [0, 1, 0],
+            ],
             indices: [0, 1, 2],
             attributes: { normals, tangents, uvs },
           },
@@ -86,7 +108,9 @@ describe("scene editor command log", () => {
     expect(log.entries).toHaveLength(2);
     expect(log.cursor).toBe(2);
     expect(canRedoEditorCommand(log)).toBe(false);
-    expect(log.scene.nodes.find((node) => node.id === "mast")?.transform.translation).toEqual([0.6, 1, 0]);
+    expect(log.scene.nodes.find((node) => node.id === "mast")?.transform.translation).toEqual([
+      0.6, 1, 0,
+    ]);
   });
 
   test("no-op edits do not create history entries", () => {
@@ -124,6 +148,8 @@ describe("scene editor command log", () => {
       transform: { ...nodes[mastIndex].transform, translation: [99, 99, 99] },
     };
     const drifted = { ...log, scene: { nodes } };
-    expect(() => undoEditorCommand(drifted)).toThrow("editor command precondition failed for node mast");
+    expect(() => undoEditorCommand(drifted)).toThrow(
+      "editor command precondition failed for node mast",
+    );
   });
 });

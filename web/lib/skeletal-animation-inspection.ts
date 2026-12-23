@@ -53,7 +53,8 @@ export type JointTreeRow = {
 
 export function jointDepth(joints: readonly TeachingJoint[], index: number): number {
   let depth = 0;
-  for (let parent = joints[index]?.parent ?? -1; parent >= 0; parent = joints[parent].parent) depth += 1;
+  for (let parent = joints[index]?.parent ?? -1; parent >= 0; parent = joints[parent].parent)
+    depth += 1;
   return depth;
 }
 
@@ -61,12 +62,14 @@ export function jointDepth(joints: readonly TeachingJoint[], index: number): num
 export function filterJointTree(joints: readonly TeachingJoint[], query: string): JointTreeRow[] {
   const needle = query.trim().toLowerCase();
   const matches = joints.map(
-    (joint) => needle === "" || joint.name.toLowerCase().includes(needle) || String(joint.index) === needle,
+    (joint) =>
+      needle === "" || joint.name.toLowerCase().includes(needle) || String(joint.index) === needle,
   );
   const visible = [...matches];
   joints.forEach((joint, index) => {
     if (!matches[index]) return;
-    for (let parent = joint.parent; parent >= 0; parent = joints[parent].parent) visible[parent] = true;
+    for (let parent = joint.parent; parent >= 0; parent = joints[parent].parent)
+      visible[parent] = true;
   });
   return joints
     .filter((_, index) => visible[index])
@@ -83,24 +86,41 @@ export function filterJointTree(joints: readonly TeachingJoint[], query: string)
 export type TreeKey = "ArrowUp" | "ArrowDown" | "ArrowLeft" | "ArrowRight" | "Home" | "End";
 
 /** WAI-ARIA tree keyboard navigation over the visible rows. Returns the joint to focus. */
-export function navigateJointTree(rows: readonly JointTreeRow[], current: number, key: TreeKey): number {
+export function navigateJointTree(
+  rows: readonly JointTreeRow[],
+  current: number,
+  key: TreeKey,
+): number {
   if (rows.length === 0) return current;
   const position = rows.findIndex((row) => row.index === current);
   if (position < 0) return rows[0].index;
   switch (key) {
-    case "ArrowDown": return rows[Math.min(position + 1, rows.length - 1)].index;
-    case "ArrowUp": return rows[Math.max(position - 1, 0)].index;
-    case "Home": return rows[0].index;
-    case "End": return rows[rows.length - 1].index;
-    case "ArrowLeft": return rows.some((row) => row.index === rows[position].parent) ? rows[position].parent : current;
-    case "ArrowRight": return rows.find((row) => row.parent === current)?.index ?? current;
+    case "ArrowDown":
+      return rows[Math.min(position + 1, rows.length - 1)].index;
+    case "ArrowUp":
+      return rows[Math.max(position - 1, 0)].index;
+    case "Home":
+      return rows[0].index;
+    case "End":
+      return rows[rows.length - 1].index;
+    case "ArrowLeft":
+      return rows.some((row) => row.index === rows[position].parent)
+        ? rows[position].parent
+        : current;
+    case "ArrowRight":
+      return rows.find((row) => row.parent === current)?.index ?? current;
   }
 }
 
 // ---- local / model-space readouts --------------------------------------
 
 export type SpaceTransform = { position: Vec3; rotationDegrees: Vec3 };
-export type JointTransforms = { index: number; name: string; local: SpaceTransform; model: SpaceTransform };
+export type JointTransforms = {
+  index: number;
+  name: string;
+  local: SpaceTransform;
+  model: SpaceTransform;
+};
 
 function describeMatrix(matrix: Matrix4): SpaceTransform {
   const position = new Vector3();
@@ -114,7 +134,10 @@ function describeMatrix(matrix: Matrix4): SpaceTransform {
   };
 }
 
-export function jointTransforms(pose: TeachingPose, joints: readonly TeachingJoint[] = TEACHING_JOINTS): JointTransforms[] {
+export function jointTransforms(
+  pose: TeachingPose,
+  joints: readonly TeachingJoint[] = TEACHING_JOINTS,
+): JointTransforms[] {
   const models: Matrix4[] = [];
   return joints.map((joint) => {
     const local = new Matrix4()
@@ -122,7 +145,12 @@ export function jointTransforms(pose: TeachingPose, joints: readonly TeachingJoi
       .multiply(new Matrix4().makeRotationZ((pose[joint.poseChannel] * Math.PI) / 180));
     const model = joint.parent >= 0 ? models[joint.parent].clone().multiply(local) : local;
     models[joint.index] = model;
-    return { index: joint.index, name: joint.name, local: describeMatrix(local), model: describeMatrix(model) };
+    return {
+      index: joint.index,
+      name: joint.name,
+      local: describeMatrix(local),
+      model: describeMatrix(model),
+    };
   });
 }
 
@@ -157,18 +185,35 @@ export function playbackRangeBounds(range: PlaybackRangeState, duration = TEACHI
   };
 }
 
-export function setRangeStart(range: PlaybackRangeState, start: number, duration = TEACHING_CLIP_DURATION): PlaybackRangeState {
+export function setRangeStart(
+  range: PlaybackRangeState,
+  start: number,
+  duration = TEACHING_CLIP_DURATION,
+): PlaybackRangeState {
   const bounds = playbackRangeBounds(range, duration).start;
-  return { ...range, start: Math.min(Math.max(Number.isFinite(start) ? start : 0, bounds.min), bounds.max) };
+  return {
+    ...range,
+    start: Math.min(Math.max(Number.isFinite(start) ? start : 0, bounds.min), bounds.max),
+  };
 }
 
-export function setRangeEnd(range: PlaybackRangeState, end: number, duration = TEACHING_CLIP_DURATION): PlaybackRangeState {
+export function setRangeEnd(
+  range: PlaybackRangeState,
+  end: number,
+  duration = TEACHING_CLIP_DURATION,
+): PlaybackRangeState {
   const bounds = playbackRangeBounds(range, duration).end;
-  return { ...range, end: Math.min(Math.max(Number.isFinite(end) ? end : duration, bounds.min), bounds.max) };
+  return {
+    ...range,
+    end: Math.min(Math.max(Number.isFinite(end) ? end : duration, bounds.min), bounds.max),
+  };
 }
 
 /** Keyframe segment (1-based) containing `time`, for the clip readout. */
-export function keyframeSegment(time: number, keyframes: readonly number[] = TEACHING_CLIP_INFO.keyframeTimes): number {
+export function keyframeSegment(
+  time: number,
+  keyframes: readonly number[] = TEACHING_CLIP_INFO.keyframeTimes,
+): number {
   for (let segment = 1; segment < keyframes.length; segment += 1) {
     if (time <= keyframes[segment]) return segment;
   }
@@ -203,13 +248,34 @@ type RowInfluence = readonly [readonly [number, number], readonly [number, numbe
 
 export function teachingRowInfluences(middleWeight: number): readonly RowInfluence[] {
   return [
-    [[0, 0], [1, 0]],
-    [[0, 1], [0.82, 0.18]],
-    [[0, 1], [0.68, 0.32]],
-    [[0, 1], [1 - middleWeight, middleWeight]],
-    [[1, 2], [0.72, 0.28]],
-    [[1, 2], [0.25, 0.75]],
-    [[2, 0], [1, 0]],
+    [
+      [0, 0],
+      [1, 0],
+    ],
+    [
+      [0, 1],
+      [0.82, 0.18],
+    ],
+    [
+      [0, 1],
+      [0.68, 0.32],
+    ],
+    [
+      [0, 1],
+      [1 - middleWeight, middleWeight],
+    ],
+    [
+      [1, 2],
+      [0.72, 0.28],
+    ],
+    [
+      [1, 2],
+      [0.25, 0.75],
+    ],
+    [
+      [2, 0],
+      [1, 0],
+    ],
   ];
 }
 
@@ -227,13 +293,27 @@ export function teachingVertices(middleWeight: number): TeachingVertex[] {
 }
 
 /** Weight a vertex gives one joint (slots may repeat a joint with zero weight). */
-export function weightForJoint(vertex: Pick<TeachingVertex, "joints" | "weights">, joint: number): number {
-  return vertex.joints.reduce((sum, slot, index) => (slot === joint ? sum + vertex.weights[index] : sum), 0);
+export function weightForJoint(
+  vertex: Pick<TeachingVertex, "joints" | "weights">,
+  joint: number,
+): number {
+  return vertex.joints.reduce(
+    (sum, slot, index) => (slot === joint ? sum + vertex.weights[index] : sum),
+    0,
+  );
 }
 
-export type JointInfluenceSummary = { joint: number; vertexCount: number; maxWeight: number; fullyWeighted: number };
+export type JointInfluenceSummary = {
+  joint: number;
+  vertexCount: number;
+  maxWeight: number;
+  fullyWeighted: number;
+};
 
-export function summarizeJointInfluence(vertices: readonly TeachingVertex[], joint: number): JointInfluenceSummary {
+export function summarizeJointInfluence(
+  vertices: readonly TeachingVertex[],
+  joint: number,
+): JointInfluenceSummary {
   let vertexCount = 0;
   let maxWeight = 0;
   let fullyWeighted = 0;
@@ -261,10 +341,13 @@ export function vertexWeightColor(
   const result = new Color(0, 0, 0);
   if (mode === "off") result.copy(NEUTRAL);
   else if (mode === "selected") {
-    result.copy(HEAT_COLD).lerp(HEAT_HOT, Math.min(Math.max(weightForJoint(vertex, selectedJoint), 0), 1));
+    result
+      .copy(HEAT_COLD)
+      .lerp(HEAT_HOT, Math.min(Math.max(weightForJoint(vertex, selectedJoint), 0), 1));
   } else {
     vertex.joints.forEach((joint, slot) => {
-      if (vertex.weights[slot] > 0) result.add(JOINT_COLORS[joint].clone().multiplyScalar(vertex.weights[slot]));
+      if (vertex.weights[slot] > 0)
+        result.add(JOINT_COLORS[joint].clone().multiplyScalar(vertex.weights[slot]));
     });
   }
   return [result.r, result.g, result.b];

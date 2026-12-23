@@ -36,7 +36,7 @@ try {
   assert.equal(Number(await timeline.getAttribute("aria-valuenow")), 1.25, "exact input drives the timeline");
 
   await page.getByRole("combobox").selectOption("steady-30");
-  assert.equal(await presentedFrame(), "37 / 60", "1.25 s at 30 Hz presents frame 37");
+  assert.equal(await presentedFrame(), "37 of 60", "1.25 s at 30 Hz presents frame 37");
 
   await timeline.scrollIntoViewIfNeeded();
   const box = await timeline.boundingBox();
@@ -47,7 +47,7 @@ try {
   await timeline.focus();
   await page.keyboard.press("ArrowRight");
   const stepped = await presentedFrame();
-  assert.match(stepped, /^3[01] \/ 60$/, `arrow key steps one presented frame (${stepped})`);
+  assert.match(stepped, /^3[01] of 60$/, `arrow key steps one presented frame (${stepped})`);
 
   await page.screenshot({ path: path.join(output, "playback-timing.png") });
   await page.getByRole("button", { name: "Cross-fade" }).click();

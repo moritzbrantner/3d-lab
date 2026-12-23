@@ -28,7 +28,9 @@ describe("scene editor gizmo semantics", () => {
   test("runtime teardown ends an in-flight drag and publishes the idle state", () => {
     const controls = { dragging: true };
     const published: boolean[] = [];
-    expect(endEditorGizmoDragForTeardown(controls, (dragging) => published.push(dragging))).toBe(true);
+    expect(endEditorGizmoDragForTeardown(controls, (dragging) => published.push(dragging))).toBe(
+      true,
+    );
     expect(controls.dragging).toBe(false);
     expect(published).toEqual([false]);
   });
@@ -36,7 +38,9 @@ describe("scene editor gizmo semantics", () => {
   test("runtime teardown still publishes idle when no drag is active", () => {
     const controls = { dragging: false };
     const published: boolean[] = [];
-    expect(endEditorGizmoDragForTeardown(controls, (dragging) => published.push(dragging))).toBe(false);
+    expect(endEditorGizmoDragForTeardown(controls, (dragging) => published.push(dragging))).toBe(
+      false,
+    );
     expect(published).toEqual([false]);
   });
 });

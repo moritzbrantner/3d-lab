@@ -109,9 +109,11 @@ jobs:
         working-directory: .
         run: python3 scripts/test_renderer_browser_variance.py
       - run: bun install
-      - run: bun run typecheck
-      - run: bun test
-      - run: bun run build
+      - run: bun run check
+      - name: Test the site in a browser
+        run: |
+          bunx playwright install --with-deps chromium
+          bun run test:browser
 
   browser-acceptance:
     needs: validation-scope

@@ -1,5 +1,19 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "platformAutomerge": true,
-  "extends": ["github>moritzbrantner/coding-agent-conventions"]
+  "extends": [
+    "github>moritzbrantner/coding-agent-conventions"
+  ],
+  "packageRules": [
+    {
+      "description": "ui is pinned to its dist branch; digest updates would move it to a source commit.",
+      "matchPackageNames": [
+        "@moritzbrantner/ui"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "enabled": false
+    }
+  ]
 }

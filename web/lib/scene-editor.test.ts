@@ -42,7 +42,9 @@ describe("scene editor model", () => {
     const original = body?.mesh?.vertices[0];
     const edited = updateMeshVertex(scene, "body", 0, [-0.9, -0.5, -0.5]);
     expect(original).toEqual(cubeMesh.vertices[0]);
-    expect(edited.nodes.find((node) => node.id === "body")?.mesh?.vertices[0]).toEqual([-0.9, -0.5, -0.5]);
+    expect(edited.nodes.find((node) => node.id === "body")?.mesh?.vertices[0]).toEqual([
+      -0.9, -0.5, -0.5,
+    ]);
     expect(() => validateEditorScene(edited)).not.toThrow();
   });
 
@@ -73,13 +75,33 @@ describe("scene editor model", () => {
           parent: null,
           transform: { translation: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1] },
           mesh: {
-            vertices: [[0, 0, 0], [1, 0, 0], [0, 1, 0]],
+            vertices: [
+              [0, 0, 0],
+              [1, 0, 0],
+              [0, 1, 0],
+            ],
             indices: [0, 1, 2],
             attributes: {
-              normals: [[0, 0, 1], [0, 0, 1], [0, 0, 1]],
-              tangents: [[1, 0, 0, 1], [1, 0, 0, 1], [1, 0, 0, 1]],
-              uvs: [[0, 0], [1, 0], [0, 1]],
-              colors: [[1, 0, 0], [0, 1, 0], [0, 0, 1]],
+              normals: [
+                [0, 0, 1],
+                [0, 0, 1],
+                [0, 0, 1],
+              ],
+              tangents: [
+                [1, 0, 0, 1],
+                [1, 0, 0, 1],
+                [1, 0, 0, 1],
+              ],
+              uvs: [
+                [0, 0],
+                [1, 0],
+                [0, 1],
+              ],
+              colors: [
+                [1, 0, 0],
+                [0, 1, 0],
+                [0, 0, 1],
+              ],
             },
           },
         },
@@ -112,9 +134,11 @@ describe("scene editor model", () => {
   test("mutation values remain fail-closed", () => {
     const scene = createEditorScene();
     expect(() => updateMeshVertex(scene, "body", 999, [0, 0, 0])).toThrow("is outside node body");
-    expect(() => updateMeshVertex(scene, "body", 0, [Number.NaN, 0, 0])).toThrow("vertex position must be finite");
-    expect(() => updateNodeTransform(scene, "mast", { translation: [Number.POSITIVE_INFINITY, 0, 0] })).toThrow(
-      "node mast has a non-finite translation",
+    expect(() => updateMeshVertex(scene, "body", 0, [Number.NaN, 0, 0])).toThrow(
+      "vertex position must be finite",
     );
+    expect(() =>
+      updateNodeTransform(scene, "mast", { translation: [Number.POSITIVE_INFINITY, 0, 0] }),
+    ).toThrow("node mast has a non-finite translation");
   });
 });

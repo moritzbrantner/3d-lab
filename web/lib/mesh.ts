@@ -75,12 +75,8 @@ export const cubeMesh: IndexedMesh = {
     [-0.5, 0.5, 0.5],
   ],
   indices: [
-    0, 2, 1, 0, 3, 2,
-    4, 5, 6, 4, 6, 7,
-    0, 1, 5, 0, 5, 4,
-    3, 7, 6, 3, 6, 2,
-    1, 2, 6, 1, 6, 5,
-    0, 4, 7, 0, 7, 3,
+    0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 0, 1, 5, 0, 5, 4, 3, 7, 6, 3, 6, 2, 1, 2, 6, 1, 6, 5, 0, 4,
+    7, 0, 7, 3,
   ],
 };
 
@@ -119,7 +115,8 @@ export function validateMesh(mesh: IndexedMesh): void {
       throw new Error(`${name} attribute count must match vertex count`);
     }
     values.forEach((value, index) => {
-      if (!finiteTuple(value)) throw new Error(`${name} attribute ${index} contains a non-finite value`);
+      if (!finiteTuple(value))
+        throw new Error(`${name} attribute ${index} contains a non-finite value`);
     });
   });
 }
@@ -147,11 +144,7 @@ function dot(a: Vec3, b: Vec3): number {
 }
 
 function cross(a: Vec3, b: Vec3): Vec3 {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 function normalize(value: Vec3): Vec3 | null {
@@ -162,7 +155,11 @@ function normalize(value: Vec3): Vec3 | null {
 
 export function triangleNormal(mesh: IndexedMesh, triangleIndex: number): Vec3 | null {
   validateMesh(mesh);
-  if (!Number.isInteger(triangleIndex) || triangleIndex < 0 || triangleIndex >= triangleCount(mesh)) {
+  if (
+    !Number.isInteger(triangleIndex) ||
+    triangleIndex < 0 ||
+    triangleIndex >= triangleCount(mesh)
+  ) {
     return null;
   }
 
@@ -255,7 +252,8 @@ export function deriveTangents(mesh: IndexedMesh): Vec4[] {
     if (!normal) throw new Error(`vertex ${vertexIndex} has a zero-length normal`);
     const tangentSum = tangentSums[vertexIndex];
     const tangent = normalize(subtract(tangentSum, scale(normal, dot(normal, tangentSum))));
-    if (!tangent) throw new Error(`vertex ${vertexIndex} does not produce a stable tangent direction`);
+    if (!tangent)
+      throw new Error(`vertex ${vertexIndex} does not produce a stable tangent direction`);
     const handedness = dot(cross(normal, tangent), bitangentSums[vertexIndex]) < 0 ? -1 : 1;
     return [tangent[0], tangent[1], tangent[2], handedness] as const;
   });

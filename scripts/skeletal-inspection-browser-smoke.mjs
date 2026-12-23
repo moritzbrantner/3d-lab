@@ -66,7 +66,7 @@ try {
 
   // Exact clip time first so the expected transforms are closed-form: shoulder -18, elbow 18, wrist 8.
   await commit(timeInput, 0);
-  assert.equal(await readout("time").innerText(), "0.000 s · frame 0 / 60");
+  assert.equal(await readout("time").innerText(), "0.000 s, frame 0 / 60");
 
   // 1. Picking a joint in the viewport selects it in the hierarchy and drives the readouts.
   let points = await pickPoints();
@@ -105,21 +105,21 @@ try {
 
   // 3. Exact numeric clip, frame and range controls share one clip state.
   await commit(timeInput, 1.25);
-  assert.equal(await readout("time").innerText(), "1.250 s · frame 38 / 60");
-  assert.equal(await readout("keyframes").innerText(), "0, 1, 2 s · segment 2");
+  assert.equal(await readout("time").innerText(), "1.250 s, frame 38 / 60");
+  assert.equal(await readout("keyframes").innerText(), "0, 1, 2 s, segment 2");
   await commit(frameInput, 45);
-  assert.equal(await readout("time").innerText(), "1.500 s · frame 45 / 60");
+  assert.equal(await readout("time").innerText(), "1.500 s, frame 45 / 60");
   assert.equal(Number(await timeInput.getAttribute("aria-valuenow")), 1.5);
-  assert.equal(await readout("duration").innerText(), "2.00 s · 60 frames @ 30 fps");
+  assert.equal(await readout("duration").innerText(), "2.00 s, 60 frames at 30 fps");
   assert.equal(await readout("interpolation").innerText(), "smoothstep per segment");
   await commit(lab.getByRole("spinbutton", { name: "Range start (s)" }), 0.5);
   await commit(lab.getByRole("spinbutton", { name: "Range end (s)" }), 1.5);
-  assert.equal(await readout("range").innerText(), "0.500 – 1.500 s");
+  assert.equal(await readout("range").innerText(), "0.500 to 1.500 s");
   // The range cannot collapse: a start within one frame of the end is rejected and the range is kept.
   const rangeStart = lab.getByRole("spinbutton", { name: "Range start (s)" });
   await commit(rangeStart, 1.49);
   assert.equal(await rangeStart.getAttribute("aria-invalid"), "true");
-  assert.equal(await readout("range").innerText(), "0.500 – 1.500 s");
+  assert.equal(await readout("range").innerText(), "0.500 to 1.500 s");
   await rangeStart.press("Escape");
 
   // 4. Play once: restarts at the range start and stops exactly at the range end.
@@ -130,7 +130,7 @@ try {
   const play = lab.getByRole("button", { name: /^(Play|Pause) clip$/ });
   await play.click();
   await lab.getByRole("button", { name: "Play clip" }).waitFor({ timeout: 30_000 });
-  assert.equal(await readout("time").innerText(), "1.500 s · frame 45 / 60", "play-once stops at the range end");
+  assert.equal(await readout("time").innerText(), "1.500 s, frame 45 / 60", "play-once stops at the range end");
   await loop.check();
 
   // 5. Viewport keyboard: Space toggles playback, period steps a frame.

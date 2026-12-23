@@ -58,7 +58,8 @@ function list(value: unknown, label: string): readonly unknown[] {
 function exactKeys(value: JsonRecord, allowed: readonly string[], label: string): void {
   const allowedSet = new Set(allowed);
   for (const key of Object.keys(value)) {
-    if (!allowedSet.has(key)) throw new Error(`${label} contains unsupported field ${untrustedExcerpt(key)}`);
+    if (!allowedSet.has(key))
+      throw new Error(`${label} contains unsupported field ${untrustedExcerpt(key)}`);
   }
 }
 
@@ -69,7 +70,8 @@ function stringValue(value: unknown, label: string): string {
 
 function boundedString(value: unknown, label: string, limit: number): string {
   const parsed = stringValue(value, label);
-  if (parsed.length > limit) throw new Error(`${label} length ${parsed.length} exceeds limit ${limit}`);
+  if (parsed.length > limit)
+    throw new Error(`${label} length ${parsed.length} exceeds limit ${limit}`);
   return parsed;
 }
 
@@ -79,7 +81,8 @@ function requireBoundedNodeStrings(node: EditorNode, label: string): void {
 }
 
 function finiteNumber(value: unknown, label: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) throw new Error(`${label} must be a finite number`);
+  if (typeof value !== "number" || !Number.isFinite(value))
+    throw new Error(`${label} must be a finite number`);
   return value;
 }
 
@@ -103,10 +106,7 @@ function tuple(value: unknown, length: number, label: string): number[] {
   return values.map((component, index) => f32Number(component, `${label}[${index}]`));
 }
 
-function requireF32Tuples(
-  values: readonly (readonly number[])[] | undefined,
-  label: string,
-): void {
+function requireF32Tuples(values: readonly (readonly number[])[] | undefined, label: string): void {
   if (!values) return;
   values.forEach((value, index) => {
     value.forEach((component, componentIndex) => {
@@ -165,7 +165,8 @@ type SnapshotGeometryBudget = {
 
 function boundedArray(value: unknown, label: string, limit: number): readonly unknown[] {
   const values = list(value, label);
-  if (values.length > limit) throw new Error(`${label} count ${values.length} exceeds limit ${limit}`);
+  if (values.length > limit)
+    throw new Error(`${label} count ${values.length} exceeds limit ${limit}`);
   return values;
 }
 
@@ -196,10 +197,14 @@ function reserveBoundedGeometry(
   label: string,
 ): void {
   if (vertices > MAX_EDITOR_SCENE_SNAPSHOT_VERTICES_PER_MESH) {
-    throw new Error(`${label}.vertices count ${vertices} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_VERTICES_PER_MESH}`);
+    throw new Error(
+      `${label}.vertices count ${vertices} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_VERTICES_PER_MESH}`,
+    );
   }
   if (indices > MAX_EDITOR_SCENE_SNAPSHOT_INDICES_PER_MESH) {
-    throw new Error(`${label}.indices count ${indices} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_INDICES_PER_MESH}`);
+    throw new Error(
+      `${label}.indices count ${indices} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_INDICES_PER_MESH}`,
+    );
   }
   reserveGeometryBudget(budget, vertices, indices, label);
 }
@@ -243,18 +248,22 @@ function parseMesh(value: unknown, label: string, budget: SnapshotGeometryBudget
     const raw = record(source.attributes, `${label}.attributes`);
     exactKeys(raw, ["normals", "tangents", "uvs", "colors"], `${label}.attributes`);
     attributes = {
-      normals: raw.normals === undefined
-        ? undefined
-        : tupleListExact(raw.normals, rawVertices.length, `${label}.attributes.normals`, vec3),
-      tangents: raw.tangents === undefined
-        ? undefined
-        : tupleListExact(raw.tangents, rawVertices.length, `${label}.attributes.tangents`, vec4),
-      uvs: raw.uvs === undefined
-        ? undefined
-        : tupleListExact(raw.uvs, rawVertices.length, `${label}.attributes.uvs`, vec2),
-      colors: raw.colors === undefined
-        ? undefined
-        : tupleListExact(raw.colors, rawVertices.length, `${label}.attributes.colors`, vec3),
+      normals:
+        raw.normals === undefined
+          ? undefined
+          : tupleListExact(raw.normals, rawVertices.length, `${label}.attributes.normals`, vec3),
+      tangents:
+        raw.tangents === undefined
+          ? undefined
+          : tupleListExact(raw.tangents, rawVertices.length, `${label}.attributes.tangents`, vec4),
+      uvs:
+        raw.uvs === undefined
+          ? undefined
+          : tupleListExact(raw.uvs, rawVertices.length, `${label}.attributes.uvs`, vec2),
+      colors:
+        raw.colors === undefined
+          ? undefined
+          : tupleListExact(raw.colors, rawVertices.length, `${label}.attributes.colors`, vec3),
     };
   }
 
@@ -268,7 +277,8 @@ function parseNode(value: unknown, index: number, budget: SnapshotGeometryBudget
   const source = record(value, label);
   exactKeys(source, ["id", "name", "parent", "transform", "mesh"], label);
   const parent = source.parent;
-  if (parent !== null && typeof parent !== "string") throw new Error(`${label}.parent must be a string or null`);
+  if (parent !== null && typeof parent !== "string")
+    throw new Error(`${label}.parent must be a string or null`);
   return {
     id: boundedString(source.id, `${label}.id`, MAX_EDITOR_SCENE_SNAPSHOT_NODE_ID_CHARS),
     name: boundedString(source.name, `${label}.name`, MAX_EDITOR_SCENE_SNAPSHOT_NODE_NAME_CHARS),
@@ -281,9 +291,13 @@ function parseNode(value: unknown, index: number, budget: SnapshotGeometryBudget
 function requireSnapshotScene(scene: EditorScene): void {
   if (scene.nodes.length === 0) throw new Error("scene snapshot must contain at least one node");
   if (scene.nodes.length > MAX_EDITOR_SCENE_SNAPSHOT_NODES) {
-    throw new Error(`scene snapshot node count ${scene.nodes.length} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_NODES}`);
+    throw new Error(
+      `scene snapshot node count ${scene.nodes.length} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_NODES}`,
+    );
   }
-  scene.nodes.forEach((node, index) => requireBoundedNodeStrings(node, `scene snapshot node ${index}`));
+  scene.nodes.forEach((node, index) =>
+    requireBoundedNodeStrings(node, `scene snapshot node ${index}`),
+  );
   validateEditorScene(scene);
   for (const node of scene.nodes) requireF32SnapshotValues(node);
 
@@ -324,7 +338,9 @@ function cloneTuple4(value: Vec4): Vec4 {
 
 function snapshotMesh(mesh: IndexedMesh): IndexedMesh {
   const source = mesh.attributes;
-  const hasAttributes = Boolean(source?.normals || source?.tangents || source?.uvs || source?.colors);
+  const hasAttributes = Boolean(
+    source?.normals || source?.tangents || source?.uvs || source?.colors,
+  );
   return {
     vertices: mesh.vertices.map(cloneTuple3),
     indices: [...mesh.indices],
@@ -394,7 +410,9 @@ function decodeUntrustedEditorSceneSnapshot(value: unknown): EditorScene {
   const rawNodes = list(source.nodes, "scene snapshot.nodes");
   if (rawNodes.length === 0) throw new Error("scene snapshot must contain at least one node");
   if (rawNodes.length > MAX_EDITOR_SCENE_SNAPSHOT_NODES) {
-    throw new Error(`scene snapshot node count ${rawNodes.length} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_NODES}`);
+    throw new Error(
+      `scene snapshot node count ${rawNodes.length} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_NODES}`,
+    );
   }
   const budget: SnapshotGeometryBudget = { vertices: 0, indices: 0 };
   const scene: EditorScene = {
@@ -405,9 +423,12 @@ function decodeUntrustedEditorSceneSnapshot(value: unknown): EditorScene {
 }
 
 export function validateEditorSceneSnapshotFileSize(size: number): void {
-  if (!Number.isSafeInteger(size) || size < 0) throw new Error("scene snapshot file size must be a non-negative safe integer");
+  if (!Number.isSafeInteger(size) || size < 0)
+    throw new Error("scene snapshot file size must be a non-negative safe integer");
   if (size > MAX_EDITOR_SCENE_SNAPSHOT_FILE_BYTES) {
-    throw new Error(`scene snapshot file size ${size} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_FILE_BYTES}`);
+    throw new Error(
+      `scene snapshot file size ${size} exceeds limit ${MAX_EDITOR_SCENE_SNAPSHOT_FILE_BYTES}`,
+    );
   }
 }
 

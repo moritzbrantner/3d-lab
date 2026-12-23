@@ -88,7 +88,11 @@ function sameVec3(left: Vec3, right: Vec3): boolean {
 }
 
 function sameTransform(left: EditableTransform, right: EditableTransform): boolean {
-  return sameVec3(left.translation, right.translation) && sameVec3(left.rotation, right.rotation) && sameVec3(left.scale, right.scale);
+  return (
+    sameVec3(left.translation, right.translation) &&
+    sameVec3(left.rotation, right.rotation) &&
+    sameVec3(left.scale, right.scale)
+  );
 }
 
 function findNode(scene: EditorScene, nodeId: string): { node: EditorNode; index: number } {
@@ -130,47 +134,87 @@ function derivedAttributes(node: EditorNode): EditorDerivedVertexAttributes {
   return { normals: node.mesh?.attributes?.normals, tangents: node.mesh?.attributes?.tangents };
 }
 
-function sameDerivedAttributeArray<T extends readonly number[]>(left: readonly T[] | undefined, right: readonly T[] | undefined): boolean {
+function sameDerivedAttributeArray<T extends readonly number[]>(
+  left: readonly T[] | undefined,
+  right: readonly T[] | undefined,
+): boolean {
   if (left === right) return true;
   if (!left || !right || left.length !== right.length) return false;
   return left.every((value, index) => {
     const candidate = right[index];
-    return value.length === candidate.length && value.every((component, componentIndex) => component === candidate[componentIndex]);
+    return (
+      value.length === candidate.length &&
+      value.every((component, componentIndex) => component === candidate[componentIndex])
+    );
   });
 }
 
-function sameDerivedAttributes(left: EditorDerivedVertexAttributes, right: EditorDerivedVertexAttributes): boolean {
-  return sameDerivedAttributeArray(left.normals, right.normals) && sameDerivedAttributeArray(left.tangents, right.tangents);
+function sameDerivedAttributes(
+  left: EditorDerivedVertexAttributes,
+  right: EditorDerivedVertexAttributes,
+): boolean {
+  return (
+    sameDerivedAttributeArray(left.normals, right.normals) &&
+    sameDerivedAttributeArray(left.tangents, right.tangents)
+  );
 }
 
-function validateDerivedAttributes(nodeId: string, vertexCount: number, attributes: EditorDerivedVertexAttributes): void {
-  const entries = [["normal", attributes.normals], ["tangent", attributes.tangents]] as const;
+function validateDerivedAttributes(
+  nodeId: string,
+  vertexCount: number,
+  attributes: EditorDerivedVertexAttributes,
+): void {
+  const entries = [
+    ["normal", attributes.normals],
+    ["tangent", attributes.tangents],
+  ] as const;
   for (const [name, values] of entries) {
     if (!values) continue;
-    if (values.length !== vertexCount) throw new Error(`${name} attribute count must match vertex count for node ${nodeId}`);
+    if (values.length !== vertexCount)
+      throw new Error(`${name} attribute count must match vertex count for node ${nodeId}`);
     values.forEach((value, index) => {
-      if (!finiteTuple(value)) throw new Error(`${name} attribute ${index} contains a non-finite value`);
+      if (!finiteTuple(value))
+        throw new Error(`${name} attribute ${index} contains a non-finite value`);
     });
   }
 }
 
-function applyVertexState(scene: EditorScene, nodeId: string, vertexIndex: number, position: Vec3, derived: EditorDerivedVertexAttributes): EditorScene {
+function applyVertexState(
+  scene: EditorScene,
+  nodeId: string,
+  vertexIndex: number,
+  position: Vec3,
+  derived: EditorDerivedVertexAttributes,
+): EditorScene {
   if (!finiteTuple(position)) throw new Error("vertex position must be finite");
   const { node, index } = findNode(scene, nodeId);
   if (!node.mesh) throw new Error(`node ${nodeId} does not own a mesh`);
-  if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || vertexIndex >= node.mesh.vertices.length) {
+  if (
+    !Number.isInteger(vertexIndex) ||
+    vertexIndex < 0 ||
+    vertexIndex >= node.mesh.vertices.length
+  ) {
     throw new Error(`vertex ${vertexIndex} is outside node ${nodeId}`);
   }
   validateDerivedAttributes(nodeId, node.mesh.vertices.length, derived);
   const vertices = [...node.mesh.vertices];
   vertices[vertexIndex] = cloneVec3(position);
   const sourceAttributes = node.mesh.attributes;
-  const hasAttributes = derived.normals !== undefined || derived.tangents !== undefined || sourceAttributes?.uvs !== undefined || sourceAttributes?.colors !== undefined;
+  const hasAttributes =
+    derived.normals !== undefined ||
+    derived.tangents !== undefined ||
+    sourceAttributes?.uvs !== undefined ||
+    sourceAttributes?.colors !== undefined;
   const mesh: IndexedMesh = {
     vertices,
     indices: node.mesh.indices,
     attributes: hasAttributes
-      ? { normals: derived.normals, tangents: derived.tangents, uvs: sourceAttributes?.uvs, colors: sourceAttributes?.colors }
+      ? {
+          normals: derived.normals,
+          tangents: derived.tangents,
+          uvs: sourceAttributes?.uvs,
+          colors: sourceAttributes?.colors,
+        }
       : undefined,
   };
   const nodes = [...scene.nodes];
@@ -179,14 +223,17 @@ function applyVertexState(scene: EditorScene, nodeId: string, vertexIndex: numbe
 }
 
 function staleTopologyViewError(nodeId: string): Error {
-  return new Error(`topology command appended-vertex precondition failed: compatibility-view precondition failed for node ${nodeId}`);
+  return new Error(
+    `topology command appended-vertex precondition failed: compatibility-view precondition failed for node ${nodeId}`,
+  );
 }
 
 function topologyStoreFor(log: EditorCommandLog, nodeId: string): PersistentMeshTopology {
   const existing = log.topologyStores.get(nodeId);
   if (existing) {
     const { node } = findNode(log.scene, nodeId);
-    if (!node.mesh || topologyViewStores.get(node.mesh) !== existing) throw staleTopologyViewError(nodeId);
+    if (!node.mesh || topologyViewStores.get(node.mesh) !== existing)
+      throw staleTopologyViewError(nodeId);
     return existing;
   }
   const { node } = findNode(log.scene, nodeId);
@@ -194,24 +241,36 @@ function topologyStoreFor(log: EditorCommandLog, nodeId: string): PersistentMesh
   return createPersistentMeshTopology(node.mesh);
 }
 
-function withTopologyStore(log: EditorCommandLog, nodeId: string, topology: PersistentMeshTopology): EditorCommandLog {
+function withTopologyStore(
+  log: EditorCommandLog,
+  nodeId: string,
+  topology: PersistentMeshTopology,
+): EditorCommandLog {
   const topologyStores = new Map(log.topologyStores);
   topologyStores.set(nodeId, topology);
-  return { ...log, scene: replaceNodeMesh(log.scene, nodeId, lazyMaterializedMesh(topology)), topologyStores };
+  return {
+    ...log,
+    scene: replaceNodeMesh(log.scene, nodeId, lazyMaterializedMesh(topology)),
+    topologyStores,
+  };
 }
 
 function materializeTopologyNode(log: EditorCommandLog, nodeId: string): EditorCommandLog {
   const topology = log.topologyStores.get(nodeId);
   if (!topology) return log;
   const { node } = findNode(log.scene, nodeId);
-  if (!node.mesh || topologyViewStores.get(node.mesh) !== topology) throw staleTopologyViewError(nodeId);
+  if (!node.mesh || topologyViewStores.get(node.mesh) !== topology)
+    throw staleTopologyViewError(nodeId);
   const mesh = materializePersistentMeshTopology(topology).mesh;
   const topologyStores = new Map(log.topologyStores);
   topologyStores.delete(nodeId);
   return { ...log, scene: replaceNodeMesh(log.scene, nodeId, mesh), topologyStores };
 }
 
-export function currentEditorTopology(log: EditorCommandLog, nodeId: string): PersistentMeshTopology {
+export function currentEditorTopology(
+  log: EditorCommandLog,
+  nodeId: string,
+): PersistentMeshTopology {
   return topologyStoreFor(log, nodeId);
 }
 
@@ -219,7 +278,8 @@ export function currentEditorMesh(log: EditorCommandLog, nodeId: string): Indexe
   const topology = log.topologyStores.get(nodeId);
   if (topology) {
     const { node } = findNode(log.scene, nodeId);
-    if (!node.mesh || topologyViewStores.get(node.mesh) !== topology) throw staleTopologyViewError(nodeId);
+    if (!node.mesh || topologyViewStores.get(node.mesh) !== topology)
+      throw staleTopologyViewError(nodeId);
     return materializePersistentMeshTopology(topology).mesh;
   }
   const { node } = findNode(log.scene, nodeId);
@@ -229,16 +289,22 @@ export function currentEditorMesh(log: EditorCommandLog, nodeId: string): Indexe
 
 export function materializeEditorCommandLog(log: EditorCommandLog): EditorCommandLog {
   let result = log;
-  for (const nodeId of [...log.topologyStores.keys()]) result = materializeTopologyNode(result, nodeId);
+  for (const nodeId of [...log.topologyStores.keys()])
+    result = materializeTopologyNode(result, nodeId);
   return result;
 }
 
-function applyNonTopologyCommand(scene: EditorScene, command: EditorTransformCommand | EditorVertexCommand, direction: "forward" | "reverse"): EditorScene {
+function applyNonTopologyCommand(
+  scene: EditorScene,
+  command: EditorTransformCommand | EditorVertexCommand,
+  direction: "forward" | "reverse",
+): EditorScene {
   if (command.kind === "set-node-transform") {
     const { node } = findNode(scene, command.nodeId);
     const expected = direction === "forward" ? command.before : command.after;
     const target = direction === "forward" ? command.after : command.before;
-    if (!sameTransform(node.transform, expected)) throw new Error(`editor command precondition failed for node ${command.nodeId}`);
+    if (!sameTransform(node.transform, expected))
+      throw new Error(`editor command precondition failed for node ${command.nodeId}`);
     return updateNodeTransform(scene, command.nodeId, target);
   }
   const { node } = findNode(scene, command.nodeId);
@@ -249,12 +315,20 @@ function applyNonTopologyCommand(scene: EditorScene, command: EditorTransformCom
   const targetDerived = direction === "forward" ? command.afterDerived : command.beforeDerived;
   const currentPosition = node.mesh.vertices[command.vertexIndex];
   if (!currentPosition || !sameVec3(currentPosition, expectedPosition)) {
-    throw new Error(`editor command precondition failed for node ${command.nodeId} vertex ${command.vertexIndex}`);
+    throw new Error(
+      `editor command precondition failed for node ${command.nodeId} vertex ${command.vertexIndex}`,
+    );
   }
   if (!sameDerivedAttributes(derivedAttributes(node), expectedDerived)) {
     throw new Error(`editor command derived-state precondition failed for node ${command.nodeId}`);
   }
-  return applyVertexState(scene, command.nodeId, command.vertexIndex, targetPosition, targetDerived);
+  return applyVertexState(
+    scene,
+    command.nodeId,
+    command.vertexIndex,
+    targetPosition,
+    targetDerived,
+  );
 }
 
 function addAdjacencyObservations(
@@ -266,11 +340,16 @@ function addAdjacencyObservations(
     topologyIndexBuildCount:
       observations.topologyIndexBuildCount + extras.reduce((sum, item) => sum + item.buildCount, 0),
     topologyIndexTriangleVisits:
-      observations.topologyIndexTriangleVisits + extras.reduce((sum, item) => sum + item.triangleVisits, 0),
+      observations.topologyIndexTriangleVisits +
+      extras.reduce((sum, item) => sum + item.triangleVisits, 0),
   };
 }
 
-function applyTopologyCommand(log: EditorCommandLog, command: EditorTopologyCommand, direction: "forward" | "reverse"): EditorCommandLog {
+function applyTopologyCommand(
+  log: EditorCommandLog,
+  command: EditorTopologyCommand,
+  direction: "forward" | "reverse",
+): EditorCommandLog {
   const topology = topologyStoreFor(log, command.nodeId);
   const nextTopology = applyPersistentMeshTopologyDelta(topology, command.delta, direction);
   inheritPersistentTopologyAdjacency(topology, nextTopology);
@@ -290,7 +369,11 @@ export function canRedoEditorCommand(log: EditorCommandLog): boolean {
   return log.cursor < log.entries.length;
 }
 
-export function commitNodeTransform(log: EditorCommandLog, nodeId: string, patch: Partial<EditableTransform>): EditorCommandLog {
+export function commitNodeTransform(
+  log: EditorCommandLog,
+  nodeId: string,
+  patch: Partial<EditableTransform>,
+): EditorCommandLog {
   const { node } = findNode(log.scene, nodeId);
   const after: EditableTransform = {
     translation: patch.translation ? cloneVec3(patch.translation) : node.transform.translation,
@@ -298,17 +381,31 @@ export function commitNodeTransform(log: EditorCommandLog, nodeId: string, patch
     scale: patch.scale ? cloneVec3(patch.scale) : node.transform.scale,
   };
   if (sameTransform(node.transform, after)) return log;
-  const command: EditorTransformCommand = { kind: "set-node-transform", nodeId, before: cloneTransform(node.transform), after: cloneTransform(after) };
+  const command: EditorTransformCommand = {
+    kind: "set-node-transform",
+    nodeId,
+    before: cloneTransform(node.transform),
+    after: cloneTransform(after),
+  };
   const scene = applyNonTopologyCommand(log.scene, command, "forward");
   const entries = [...log.entries.slice(0, log.cursor), command];
   return { ...log, scene, entries, cursor: entries.length };
 }
 
-export function commitMeshVertex(sourceLog: EditorCommandLog, nodeId: string, vertexIndex: number, position: Vec3): EditorCommandLog {
+export function commitMeshVertex(
+  sourceLog: EditorCommandLog,
+  nodeId: string,
+  vertexIndex: number,
+  position: Vec3,
+): EditorCommandLog {
   const log = materializeTopologyNode(sourceLog, nodeId);
   const { node } = findNode(log.scene, nodeId);
   if (!node.mesh) throw new Error(`node ${nodeId} does not own a mesh`);
-  if (!Number.isInteger(vertexIndex) || vertexIndex < 0 || vertexIndex >= node.mesh.vertices.length) {
+  if (
+    !Number.isInteger(vertexIndex) ||
+    vertexIndex < 0 ||
+    vertexIndex >= node.mesh.vertices.length
+  ) {
     throw new Error(`vertex ${vertexIndex} is outside node ${nodeId}`);
   }
   if (!finiteTuple(position)) throw new Error("vertex position must be finite");
@@ -328,7 +425,12 @@ export function commitMeshVertex(sourceLog: EditorCommandLog, nodeId: string, ve
   return { ...log, scene, entries, cursor: entries.length };
 }
 
-export function commitMeshTopology(log: EditorCommandLog, nodeId: string, operation: MeshTopologyOperation, topologyIndex?: MeshTopologyIndex): EditorCommandLog {
+export function commitMeshTopology(
+  log: EditorCommandLog,
+  nodeId: string,
+  operation: MeshTopologyOperation,
+  topologyIndex?: MeshTopologyIndex,
+): EditorCommandLog {
   const topology = topologyStoreFor(log, nodeId);
   let effectiveIndex = topologyIndex;
   let lookupObservations: PersistentAdjacencyObservations = { buildCount: 0, triangleVisits: 0 };
@@ -339,7 +441,11 @@ export function commitMeshTopology(log: EditorCommandLog, nodeId: string, operat
   }
   const edit = performPersistentMeshTopologyOperation(topology, operation, effectiveIndex);
   const maintenanceObservations = inheritPersistentTopologyAdjacency(topology, edit.topology);
-  const observations = addAdjacencyObservations(edit.observations, lookupObservations, maintenanceObservations);
+  const observations = addAdjacencyObservations(
+    edit.observations,
+    lookupObservations,
+    maintenanceObservations,
+  );
   const command: EditorTopologyCommand = {
     kind: "edit-mesh-topology",
     nodeId,
@@ -354,27 +460,49 @@ export function commitMeshTopology(log: EditorCommandLog, nodeId: string, operat
 export function undoEditorCommand(sourceLog: EditorCommandLog): EditorCommandLog {
   if (!canUndoEditorCommand(sourceLog)) return sourceLog;
   const command = sourceLog.entries[sourceLog.cursor - 1];
-  if (command.kind === "edit-mesh-topology") return { ...applyTopologyCommand(sourceLog, command, "reverse"), cursor: sourceLog.cursor - 1 };
-  const log = command.kind === "set-mesh-vertex" ? materializeTopologyNode(sourceLog, command.nodeId) : sourceLog;
-  return { ...log, scene: applyNonTopologyCommand(log.scene, command, "reverse"), cursor: sourceLog.cursor - 1 };
+  if (command.kind === "edit-mesh-topology")
+    return { ...applyTopologyCommand(sourceLog, command, "reverse"), cursor: sourceLog.cursor - 1 };
+  const log =
+    command.kind === "set-mesh-vertex"
+      ? materializeTopologyNode(sourceLog, command.nodeId)
+      : sourceLog;
+  return {
+    ...log,
+    scene: applyNonTopologyCommand(log.scene, command, "reverse"),
+    cursor: sourceLog.cursor - 1,
+  };
 }
 
 export function redoEditorCommand(sourceLog: EditorCommandLog): EditorCommandLog {
   if (!canRedoEditorCommand(sourceLog)) return sourceLog;
   const command = sourceLog.entries[sourceLog.cursor];
-  if (command.kind === "edit-mesh-topology") return { ...applyTopologyCommand(sourceLog, command, "forward"), cursor: sourceLog.cursor + 1 };
-  const log = command.kind === "set-mesh-vertex" ? materializeTopologyNode(sourceLog, command.nodeId) : sourceLog;
-  return { ...log, scene: applyNonTopologyCommand(log.scene, command, "forward"), cursor: sourceLog.cursor + 1 };
+  if (command.kind === "edit-mesh-topology")
+    return { ...applyTopologyCommand(sourceLog, command, "forward"), cursor: sourceLog.cursor + 1 };
+  const log =
+    command.kind === "set-mesh-vertex"
+      ? materializeTopologyNode(sourceLog, command.nodeId)
+      : sourceLog;
+  return {
+    ...log,
+    scene: applyNonTopologyCommand(log.scene, command, "forward"),
+    cursor: sourceLog.cursor + 1,
+  };
 }
 
-export function replayEditorCommands(initialScene: EditorScene, commands: readonly EditorCommand[], count = commands.length): EditorScene {
-  if (!Number.isInteger(count) || count < 0 || count > commands.length) throw new Error(`command replay count ${count} is outside the command log`);
+export function replayEditorCommands(
+  initialScene: EditorScene,
+  commands: readonly EditorCommand[],
+  count = commands.length,
+): EditorScene {
+  if (!Number.isInteger(count) || count < 0 || count > commands.length)
+    throw new Error(`command replay count ${count} is outside the command log`);
   let log = createEditorCommandLog(initialScene);
   for (let index = 0; index < count; index += 1) {
     const command = commands[index];
     if (command.kind === "edit-mesh-topology") log = applyTopologyCommand(log, command, "forward");
     else {
-      const ready = command.kind === "set-mesh-vertex" ? materializeTopologyNode(log, command.nodeId) : log;
+      const ready =
+        command.kind === "set-mesh-vertex" ? materializeTopologyNode(log, command.nodeId) : log;
       log = { ...ready, scene: applyNonTopologyCommand(ready.scene, command, "forward") };
     }
   }

@@ -74,20 +74,26 @@ function fail(message: string): never {
 }
 
 function checkLength(values: unknown, length: number, what: string) {
-  if (!Array.isArray(values) || values.length !== length) fail(`${what} must have ${length} entries`);
+  if (!Array.isArray(values) || values.length !== length)
+    fail(`${what} must have ${length} entries`);
 }
 
 export function parsePlaybackTimingEvidence(raw: unknown): PlaybackTimingEvidence {
   const evidence = raw as PlaybackTimingEvidence;
   if (!evidence || evidence.schema !== PLAYBACK_TIMING_SCHEMA) fail("unexpected schema");
   if (evidence.poseLayout?.length !== POSE_STRIDE) fail("unexpected pose layout");
-  if (!Array.isArray(evidence.scenarios) || evidence.scenarios.length === 0) fail("expected scenarios");
+  if (!Array.isArray(evidence.scenarios) || evidence.scenarios.length === 0)
+    fail("expected scenarios");
   const frames = new Map<string, number>();
   for (const scenario of evidence.scenarios) {
     const count = scenario.deltaSeconds.length + 1;
     checkLength(scenario.wallSeconds, count, `${scenario.id} wall times`);
     if (scenario.wallSeconds[0] !== 0) fail(`${scenario.id} must start at 0 s`);
-    if (scenario.wallSeconds.some((wall, index) => index > 0 && !(wall > scenario.wallSeconds[index - 1]))) {
+    if (
+      scenario.wallSeconds.some(
+        (wall, index) => index > 0 && !(wall > scenario.wallSeconds[index - 1]),
+      )
+    ) {
       fail(`${scenario.id} wall times must increase`);
     }
     if (Math.abs(scenario.wallSeconds[count - 1] - evidence.wallSeconds) > 1e-6) {
@@ -119,7 +125,9 @@ export function parsePlaybackTimingEvidence(raw: unknown): PlaybackTimingEvidenc
 export const playbackTimingEvidence = parsePlaybackTimingEvidence(rawEvidence);
 
 export function findScenario(evidence: PlaybackTimingEvidence, id: string): TimingScenario {
-  return evidence.scenarios.find((scenario) => scenario.id === id) ?? fail(`unknown scenario ${id}`);
+  return (
+    evidence.scenarios.find((scenario) => scenario.id === id) ?? fail(`unknown scenario ${id}`)
+  );
 }
 
 export function findPlayback(
@@ -130,7 +138,8 @@ export function findPlayback(
 ): PlaybackSeries {
   return (
     evidence.playback.find(
-      (series) => series.scenario === scenario && series.mode === mode && series.direction === direction,
+      (series) =>
+        series.scenario === scenario && series.mode === mode && series.direction === direction,
     ) ?? fail(`no playback series for ${scenario}/${mode}/${direction}`)
   );
 }
@@ -144,7 +153,9 @@ export function findCrossFade(
   return (
     evidence.crossFades.find(
       (series) =>
-        series.scenario === scenario && series.transitionSeconds === transitionSeconds && series.curve === curve,
+        series.scenario === scenario &&
+        series.transitionSeconds === transitionSeconds &&
+        series.curve === curve,
     ) ?? fail(`no cross-fade series for ${scenario}/${transitionSeconds}/${curve}`)
   );
 }
@@ -180,9 +191,15 @@ export function frameAtWallTime(scenario: TimingScenario, wallSeconds: number): 
  * Negative or non-finite deltas (e.g. a rAF timestamp predating the start
  * sample) advance nothing.
  */
-export function advancePreviewWallSeconds(currentSeconds: number, deltaSeconds: number, spanSeconds: number): number {
+export function advancePreviewWallSeconds(
+  currentSeconds: number,
+  deltaSeconds: number,
+  spanSeconds: number,
+): number {
   if (!(spanSeconds > 0) || !Number.isFinite(spanSeconds)) return 0;
-  const current = Number.isFinite(currentSeconds) ? Math.min(Math.max(currentSeconds, 0), spanSeconds) : 0;
+  const current = Number.isFinite(currentSeconds)
+    ? Math.min(Math.max(currentSeconds, 0), spanSeconds)
+    : 0;
   const delta = Number.isFinite(deltaSeconds) && deltaSeconds > 0 ? deltaSeconds : 0;
   const next = current + delta;
   if (next <= spanSeconds) return next;
@@ -253,10 +270,21 @@ export function lookupTimingFrame(
       fixedStepPose: poseAt(series.fixedStep.pose, frame),
       posePath: series.pose,
       fixedStepPosePath: series.fixedStep.pose,
-      readouts: [{ label: "Clip time (s)", elapsed: series.clipTime[frame], fixedStep: series.fixedStep.clipTime[frame] }],
+      readouts: [
+        {
+          label: "Clip time (s)",
+          elapsed: series.clipTime[frame],
+          fixedStep: series.fixedStep.clipTime[frame],
+        },
+      ],
     };
   }
-  const series = findCrossFade(evidence, settings.scenario, settings.transitionSeconds, settings.curve);
+  const series = findCrossFade(
+    evidence,
+    settings.scenario,
+    settings.transitionSeconds,
+    settings.curve,
+  );
   return {
     ...base,
     pose: poseAt(series.pose, frame),
@@ -264,8 +292,16 @@ export function lookupTimingFrame(
     posePath: series.pose,
     fixedStepPosePath: series.fixedStep.pose,
     readouts: [
-      { label: "Transition progress", elapsed: series.progress[frame], fixedStep: series.fixedStep.progress[frame] },
-      { label: "Blend weight", elapsed: series.weight[frame], fixedStep: series.fixedStep.weight[frame] },
+      {
+        label: "Transition progress",
+        elapsed: series.progress[frame],
+        fixedStep: series.fixedStep.progress[frame],
+      },
+      {
+        label: "Blend weight",
+        elapsed: series.weight[frame],
+        fixedStep: series.fixedStep.weight[frame],
+      },
     ],
   };
 }
@@ -277,11 +313,18 @@ export type PartitionFinal = { scenario: TimingScenario; elapsed: number; fixedS
  * time for playback, blend weight for a cross-fade. Elapsed-time values agree;
  * fixed-step values do not.
  */
-export function partitionFinals(evidence: PlaybackTimingEvidence, settings: TimingSettings): PartitionFinal[] {
+export function partitionFinals(
+  evidence: PlaybackTimingEvidence,
+  settings: TimingSettings,
+): PartitionFinal[] {
   return evidence.scenarios.map((scenario) => {
     if (settings.view === "playback") {
       const series = findPlayback(evidence, scenario.id, settings.mode, settings.direction);
-      return { scenario, elapsed: series.clipTime.at(-1)!, fixedStep: series.fixedStep.clipTime.at(-1)! };
+      return {
+        scenario,
+        elapsed: series.clipTime.at(-1)!,
+        fixedStep: series.fixedStep.clipTime.at(-1)!,
+      };
     }
     const series = findCrossFade(evidence, scenario.id, settings.transitionSeconds, settings.curve);
     return { scenario, elapsed: series.weight.at(-1)!, fixedStep: series.fixedStep.weight.at(-1)! };

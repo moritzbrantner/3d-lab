@@ -132,11 +132,7 @@ function dot(a: Vec3, b: Vec3): number {
 }
 
 function cross(a: Vec3, b: Vec3): Vec3 {
-  return [
-    a[1] * b[2] - a[2] * b[1],
-    a[2] * b[0] - a[0] * b[2],
-    a[0] * b[1] - a[1] * b[0],
-  ];
+  return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 }
 
 function normalize(value: Vec3): Vec3 | null {
@@ -222,7 +218,11 @@ function pointSegmentDistanceSquared(point: Vec3, a: Vec3, b: Vec3): number {
   return dot(delta, delta);
 }
 
-export function nearestTriangleEdge(mesh: IndexedMesh, triangleIndex: number, localPoint: Vec3): MeshEdge {
+export function nearestTriangleEdge(
+  mesh: IndexedMesh,
+  triangleIndex: number,
+  localPoint: Vec3,
+): MeshEdge {
   const [a, b, c] = triangleAt(mesh, triangleIndex);
   const candidates: readonly MeshEdge[] = [
     [a, b],
@@ -232,9 +232,16 @@ export function nearestTriangleEdge(mesh: IndexedMesh, triangleIndex: number, lo
   let best = normalizeEdge(candidates[0]);
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const edge of candidates) {
-    const distance = pointSegmentDistanceSquared(localPoint, vertexAt(mesh, edge[0]), vertexAt(mesh, edge[1]));
+    const distance = pointSegmentDistanceSquared(
+      localPoint,
+      vertexAt(mesh, edge[0]),
+      vertexAt(mesh, edge[1]),
+    );
     const normalized = normalizeEdge(edge);
-    if (distance < bestDistance || (distance === bestDistance && edgeKey(normalized) < edgeKey(best))) {
+    if (
+      distance < bestDistance ||
+      (distance === bestDistance && edgeKey(normalized) < edgeKey(best))
+    ) {
       best = normalized;
       bestDistance = distance;
     }
@@ -242,13 +249,30 @@ export function nearestTriangleEdge(mesh: IndexedMesh, triangleIndex: number, lo
   return best;
 }
 
-function splitTriangleAlongEdge(triangle: MeshTriangle, edge: MeshEdge, midpointIndex: number): readonly MeshTriangle[] {
+function splitTriangleAlongEdge(
+  triangle: MeshTriangle,
+  edge: MeshEdge,
+  midpointIndex: number,
+): readonly MeshTriangle[] {
   const [a, b, c] = triangle;
   const [x, y] = normalizeEdge(edge);
-  const matches = (left: number, right: number) => (left === x && right === y) || (left === y && right === x);
-  if (matches(a, b)) return [[a, midpointIndex, c], [midpointIndex, b, c]];
-  if (matches(b, c)) return [[b, midpointIndex, a], [midpointIndex, c, a]];
-  if (matches(c, a)) return [[c, midpointIndex, b], [midpointIndex, a, b]];
+  const matches = (left: number, right: number) =>
+    (left === x && right === y) || (left === y && right === x);
+  if (matches(a, b))
+    return [
+      [a, midpointIndex, c],
+      [midpointIndex, b, c],
+    ];
+  if (matches(b, c))
+    return [
+      [b, midpointIndex, a],
+      [midpointIndex, c, a],
+    ];
+  if (matches(c, a))
+    return [
+      [c, midpointIndex, b],
+      [midpointIndex, a, b],
+    ];
   throw new Error(`triangle ${a},${b},${c} does not contain edge ${x}:${y}`);
 }
 
@@ -281,7 +305,8 @@ function replaceTriangleSpans(
   direction: "forward" | "reverse",
 ): number[] {
   const spans = replacements.map((replacement) => ({
-    start: direction === "forward" ? replacement.beforeStartTriangle : replacement.afterStartTriangle,
+    start:
+      direction === "forward" ? replacement.beforeStartTriangle : replacement.afterStartTriangle,
     expected: direction === "forward" ? replacement.before : replacement.after,
     replacement: direction === "forward" ? replacement.after : replacement.before,
   }));
@@ -291,7 +316,11 @@ function replaceTriangleSpans(
     const startIndex = span.start * 3;
     while (sourceIndex < startIndex) output.push(indices[sourceIndex++]);
     for (const expectedTriangle of span.expected) {
-      const current: MeshTriangle = [indices[sourceIndex], indices[sourceIndex + 1], indices[sourceIndex + 2]];
+      const current: MeshTriangle = [
+        indices[sourceIndex],
+        indices[sourceIndex + 1],
+        indices[sourceIndex + 2],
+      ];
       if (!sameTuple(current, expectedTriangle)) {
         throw new Error(`topology command triangle precondition failed at triangle ${span.start}`);
       }
@@ -311,7 +340,8 @@ function buildAttributes(
   const source = mesh.attributes;
   if (direction === "forward") {
     if (delta.appendedUvs && !source?.uvs) throw new Error("topology UV precondition failed");
-    if (delta.appendedColors && !source?.colors) throw new Error("topology color precondition failed");
+    if (delta.appendedColors && !source?.colors)
+      throw new Error("topology color precondition failed");
     const uvs = source?.uvs ? [...source.uvs, ...(delta.appendedUvs ?? [])] : undefined;
     const colors = source?.colors ? [...source.colors, ...(delta.appendedColors ?? [])] : undefined;
     if (!uvs && !colors) return undefined;
@@ -366,12 +396,22 @@ function observationsFor(
   topologyIndexBuildCount: number,
   topologyIndexTriangleVisits: number,
 ): MeshTopologyWorkObservations {
-  const affectedTriangleCount = delta.replacements.reduce((sum, replacement) => sum + replacement.before.length, 0);
-  const writtenTriangleCount = delta.replacements.reduce((sum, replacement) => sum + replacement.after.length, 0);
-  const authoredAttributeCount = Number(mesh.attributes?.uvs !== undefined) + Number(mesh.attributes?.colors !== undefined);
+  const affectedTriangleCount = delta.replacements.reduce(
+    (sum, replacement) => sum + replacement.before.length,
+    0,
+  );
+  const writtenTriangleCount = delta.replacements.reduce(
+    (sum, replacement) => sum + replacement.after.length,
+    0,
+  );
+  const authoredAttributeCount =
+    Number(mesh.attributes?.uvs !== undefined) + Number(mesh.attributes?.colors !== undefined);
   const resultTriangleCount =
     mesh.indices.length / 3 +
-    delta.replacements.reduce((sum, replacement) => sum + replacement.after.length - replacement.before.length, 0);
+    delta.replacements.reduce(
+      (sum, replacement) => sum + replacement.after.length - replacement.before.length,
+      0,
+    );
   return {
     sourceVertexCount: mesh.vertices.length,
     sourceTriangleCount: mesh.indices.length / 3,
@@ -399,12 +439,17 @@ export function topologyStructuralBudgetViolations(
   const maxAffectedTriangles = operation.kind === "split-edge" ? 2 : 1;
   const maxCreatedVertices = operation.kind === "split-edge" ? 1 : 3;
   const maxWrittenTriangles = operation.kind === "split-edge" ? 4 : 7;
-  if (observations.affectedTriangleCount > maxAffectedTriangles) violations.push("affected triangles exceed operation bound");
-  if (observations.createdVertexCount > maxCreatedVertices) violations.push("created vertices exceed operation bound");
-  if (observations.indexValuesWritten > maxWrittenTriangles * 3) violations.push("written triangles exceed operation bound");
-  if (observations.vertexReferenceCopyPassCount > 1) violations.push("vertex references copied more than once");
+  if (observations.affectedTriangleCount > maxAffectedTriangles)
+    violations.push("affected triangles exceed operation bound");
+  if (observations.createdVertexCount > maxCreatedVertices)
+    violations.push("created vertices exceed operation bound");
+  if (observations.indexValuesWritten > maxWrittenTriangles * 3)
+    violations.push("written triangles exceed operation bound");
+  if (observations.vertexReferenceCopyPassCount > 1)
+    violations.push("vertex references copied more than once");
   if (observations.indexCopyPassCount > 1) violations.push("index data copied more than once");
-  if (observations.indexValuesCopied > observations.sourceTriangleCount * 3) violations.push("index copy exceeds source index count");
+  if (observations.indexValuesCopied > observations.sourceTriangleCount * 3)
+    violations.push("index copy exceeds source index count");
   return violations;
 }
 
@@ -428,22 +473,35 @@ function finalizeEdit(
     replacements: withAfterStarts(replacements),
   };
   const result = applyMeshTopologyDelta(mesh, delta, "forward");
-  const observations = observationsFor(mesh, delta, topologyIndexBuildCount, topologyIndexTriangleVisits);
+  const observations = observationsFor(
+    mesh,
+    delta,
+    topologyIndexBuildCount,
+    topologyIndexTriangleVisits,
+  );
   const violations = topologyStructuralBudgetViolations(operation, observations);
-  if (violations.length > 0) throw new Error(`topology structural budget violated: ${violations.join("; ")}`);
+  if (violations.length > 0)
+    throw new Error(`topology structural budget violated: ${violations.join("; ")}`);
   return { mesh: result, delta, observations };
 }
 
-export function splitMeshEdge(mesh: IndexedMesh, edge: MeshEdge, topologyIndex?: MeshTopologyIndex): MeshTopologyEdit {
+export function splitMeshEdge(
+  mesh: IndexedMesh,
+  edge: MeshEdge,
+  topologyIndex?: MeshTopologyIndex,
+): MeshTopologyEdit {
   const normalizedEdge = normalizeEdge(edge);
   const [a, b] = normalizedEdge;
   const va = vertexAt(mesh, a);
   const vb = vertexAt(mesh, b);
   const index = topologyIndex ?? createMeshTopologyIndex(mesh);
   const adjacentTriangles = index.edgeTriangles.get(edgeKey(normalizedEdge)) ?? [];
-  if (adjacentTriangles.length === 0) throw new Error(`edge ${a}:${b} is not referenced by any triangle`);
+  if (adjacentTriangles.length === 0)
+    throw new Error(`edge ${a}:${b} is not referenced by any triangle`);
   if (adjacentTriangles.length > MAX_EDGE_ADJACENT_TRIANGLES) {
-    throw new Error(`edge ${a}:${b} is non-manifold with ${adjacentTriangles.length} adjacent triangles`);
+    throw new Error(
+      `edge ${a}:${b} is non-manifold with ${adjacentTriangles.length} adjacent triangles`,
+    );
   }
 
   const midpointIndex = mesh.vertices.length;
@@ -469,7 +527,11 @@ export function splitMeshEdge(mesh: IndexedMesh, edge: MeshEdge, topologyIndex?:
   );
 }
 
-export function insetMeshFace(mesh: IndexedMesh, triangleIndex: number, ratio: number): MeshTopologyEdit {
+export function insetMeshFace(
+  mesh: IndexedMesh,
+  triangleIndex: number,
+  ratio: number,
+): MeshTopologyEdit {
   if (!Number.isFinite(ratio) || ratio < MIN_FACE_INSET_RATIO || ratio > MAX_FACE_INSET_RATIO) {
     throw new Error(`inset ratio must be from ${MIN_FACE_INSET_RATIO} to ${MAX_FACE_INSET_RATIO}`);
   }
@@ -500,7 +562,11 @@ export function insetMeshFace(mesh: IndexedMesh, triangleIndex: number, ratio: n
     [toward3(va, center, ratio), toward3(vb, center, ratio), toward3(vc, center, ratio)],
     [{ beforeStartTriangle: triangleIndex, before: [[a, b, c]], after }],
     uvs && uvCenter
-      ? [toward2(uvs[a], uvCenter, ratio), toward2(uvs[b], uvCenter, ratio), toward2(uvs[c], uvCenter, ratio)]
+      ? [
+          toward2(uvs[a], uvCenter, ratio),
+          toward2(uvs[b], uvCenter, ratio),
+          toward2(uvs[c], uvCenter, ratio),
+        ]
       : undefined,
     colors && colorCenter
       ? [
@@ -514,9 +580,19 @@ export function insetMeshFace(mesh: IndexedMesh, triangleIndex: number, ratio: n
   );
 }
 
-export function extrudeMeshFace(mesh: IndexedMesh, triangleIndex: number, distance: number): MeshTopologyEdit {
-  if (!Number.isFinite(distance) || distance < MIN_FACE_EXTRUDE_DISTANCE || distance > MAX_FACE_EXTRUDE_DISTANCE) {
-    throw new Error(`extrude distance must be from ${MIN_FACE_EXTRUDE_DISTANCE} to ${MAX_FACE_EXTRUDE_DISTANCE}`);
+export function extrudeMeshFace(
+  mesh: IndexedMesh,
+  triangleIndex: number,
+  distance: number,
+): MeshTopologyEdit {
+  if (
+    !Number.isFinite(distance) ||
+    distance < MIN_FACE_EXTRUDE_DISTANCE ||
+    distance > MAX_FACE_EXTRUDE_DISTANCE
+  ) {
+    throw new Error(
+      `extrude distance must be from ${MIN_FACE_EXTRUDE_DISTANCE} to ${MAX_FACE_EXTRUDE_DISTANCE}`,
+    );
   }
   const [a, b, c] = triangleAt(mesh, triangleIndex);
   const va = vertexAt(mesh, a);
