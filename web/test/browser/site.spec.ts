@@ -36,6 +36,30 @@ test("a lesson can be chosen and changes the notes", async ({ page, isMobile }) 
   await expect(page.getByLabel("Interactive 3D view for Vertices")).toBeVisible();
 });
 
+test("without WebGL a page says so and keeps its text and controls", async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null;
+  });
+  await page.goto("./?lesson=transforms");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("cannot draw the 3D view");
+  await expect(page.getByRole("heading", { level: 2, name: "Transforms" })).toBeVisible();
+  const scale = page.getByRole("spinbutton", { name: /^Scale/ });
+  await scale.fill("1.5");
+  await scale.press("Enter");
+  await expect(scale).toHaveValue("1.5");
+  // three.js logs the missing context. Nothing else may go wrong.
+  const found = problems.get(page)!;
+  expect(found.filter((problem) => !/WebGL context/.test(problem))).toEqual([]);
+  found.length = 0;
+});
+
+test("a finger can scroll the page from a lesson but not from the editor", async ({ page }) => {
+  await openScene(page, "./");
+  await expect(page.locator("canvas[data-engine]").first()).toHaveCSS("touch-action", "pan-y");
+  await openScene(page, "editor/");
+  await expect(page.locator("canvas[data-engine]").first()).toHaveCSS("touch-action", "none");
+});
+
 test("an exact translation in the editor can be undone", async ({ page }) => {
   await openScene(page, "editor/");
   const x = page.getByRole("group", { name: "Translation" }).getByLabel("X", { exact: true });

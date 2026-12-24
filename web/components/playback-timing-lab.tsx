@@ -30,6 +30,7 @@ import {
 } from "@moritzbrantner/ui/components/stable/table";
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { Check, Choice, Facts, Lab, Pick, viewportClass } from "./lab";
+import { ORBIT_HINT, Viewport, createRenderer, letTouchScroll } from "./viewport";
 
 const ELAPSED_COLOR = 0x79a9ff;
 const FIXED_STEP_COLOR = 0xffa45c;
@@ -111,13 +112,15 @@ export function PlaybackTimingLab() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = createRenderer(canvas);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
     camera.position.set(0, 0.2, 5.4);
     const controls = new OrbitControls(camera, canvas);
     controls.target.set(0, 0, 0);
+    letTouchScroll(canvas);
     controls.update();
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.6));
@@ -230,11 +233,13 @@ export function PlaybackTimingLab() {
       controlsLabel="Playback timing inspector"
       viewport={
         <>
-          <canvas
-            ref={canvasRef}
-            className={viewportClass}
-            aria-label="Rust-sampled clip pose for the presented frame beside the fixed-step pose; drag to orbit"
-          />
+          <Viewport hint={ORBIT_HINT}>
+            <canvas
+              ref={canvasRef}
+              className={viewportClass}
+              aria-label="Rust-sampled clip pose for the presented frame beside the fixed-step pose; drag to orbit"
+            />
+          </Viewport>
           <ul className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
             <li className="flex items-center gap-2">
               <i

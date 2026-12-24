@@ -13,7 +13,8 @@ type WebGpuStatus = "checking" | "rendered" | "unavailable" | "error";
 const statusCopy: Record<WebGpuStatus, string> = {
   checking: "Looking for a WebGPU adapter",
   rendered: "Drawn with WebGPU",
-  unavailable: "This browser has no WebGPU.",
+  unavailable:
+    "This browser offers no WebGPU, so this view stays empty. The other views on this site use WebGL.",
   error: "WebGPU is present, but the triangle could not be drawn.",
 };
 
@@ -143,7 +144,7 @@ export function BrowserWebGpuLab() {
         <>
           <canvas
             ref={canvasRef}
-            className={cn(viewportClass, "h-80 sm:h-80")}
+            className={cn(viewportClass, "touch-auto h-80 sm:h-80")}
             aria-label="Raw browser WebGPU rendering of the indexed triangle"
           />
           <p role="status" className="text-sm text-muted-foreground">

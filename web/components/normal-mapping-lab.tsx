@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { deriveTangents, uvQuadMesh } from "@/lib/mesh";
 import { Check, Facts, Lab, Note, Notes, viewportClass } from "./lab";
+import { Viewport, createRenderer } from "./viewport";
+import { cn } from "@moritzbrantner/ui/lib/cn";
 
 function createNormalMap(): THREE.DataTexture {
   const size = 64;
@@ -55,7 +57,8 @@ export function NormalMappingLab() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = createRenderer(canvas);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -166,11 +169,13 @@ export function NormalMappingLab() {
         id="normal-mapping-heading"
         title="Flat quad, bumpy light"
         viewport={
-          <canvas
-            ref={canvasRef}
-            className={viewportClass}
-            aria-label="Flat quad shaded with a procedural tangent-space normal map"
-          />
+          <Viewport>
+            <canvas
+              ref={canvasRef}
+              className={cn(viewportClass, "touch-auto")}
+              aria-label="Flat quad shaded with a procedural tangent-space normal map"
+            />
+          </Viewport>
         }
         controls={
           <>

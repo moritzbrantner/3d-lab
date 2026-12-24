@@ -37,6 +37,7 @@ import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { Surface, SurfaceContent, SurfaceHeader, SurfaceTitle } from "@moritzbrantner/ui/shell";
 import { cn } from "@moritzbrantner/ui/lib/cn";
 import { Choice, Facts, Note, viewportClass } from "./lab";
+import { ORBIT_HINT, Viewport, createRenderer, letTouchScroll } from "./viewport";
 
 type TopicId = "skeleton" | "bind-pose" | "weights" | "pipeline" | "assembly" | "inspect";
 
@@ -560,7 +561,8 @@ export function SkeletalAnimationLab() {
 
     const scene = new THREE.Scene();
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = createRenderer(viewport);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     viewport.appendChild(renderer.domElement);
 
@@ -569,6 +571,7 @@ export function SkeletalAnimationLab() {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.target.set(0, 0, 0);
+    letTouchScroll(renderer.domElement);
 
     scene.add(new THREE.AmbientLight(0xffffff, 1.6));
     const light = new THREE.DirectionalLight(0xffffff, 3.2);
@@ -704,21 +707,23 @@ export function SkeletalAnimationLab() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_21rem]">
           <div className="grid min-w-0 content-start gap-4">
             <p className="text-sm text-muted-foreground">{topic.summary}</p>
-            <div
-              ref={viewportRef}
-              className={cn(viewportClass, "[&_canvas]:size-full")}
-              aria-label={`Interactive 3D view for ${topic.title}`}
-              role="group"
-              tabIndex={topicId === "inspect" ? 0 : undefined}
-              aria-describedby={topicId === "inspect" ? "inspect-viewport-hint" : undefined}
-              data-selected-joint={topicId === "inspect" ? state.selectedJoint : undefined}
-              onKeyDown={onViewportKeyDown}
-            />
+            <Viewport hint={topicId === "inspect" ? undefined : ORBIT_HINT}>
+              <div
+                ref={viewportRef}
+                className={cn(viewportClass, "touch-pan-y [&_canvas]:size-full")}
+                aria-label={`Interactive 3D view for ${topic.title}`}
+                role="group"
+                tabIndex={topicId === "inspect" ? 0 : undefined}
+                aria-describedby={topicId === "inspect" ? "inspect-viewport-hint" : undefined}
+                data-selected-joint={topicId === "inspect" ? state.selectedJoint : undefined}
+                onKeyDown={onViewportKeyDown}
+              />
+            </Viewport>
             {topicId === "inspect" && (
               <>
-                <p id="inspect-viewport-hint" className="sr-only">
-                  Click a joint or vertex to select it, drag to orbit. With the viewport focused,
-                  Space plays or pauses, comma and period step one frame.
+                <p id="inspect-viewport-hint" className="text-sm text-muted-foreground">
+                  Click a joint or vertex to select it, drag to turn the view. With the view
+                  focused, Space plays or pauses, comma and period step one frame.
                 </p>
                 <InspectPlaybackControls
                   time={state.time}

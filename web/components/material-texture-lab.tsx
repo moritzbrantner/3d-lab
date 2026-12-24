@@ -7,6 +7,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { Label } from "@moritzbrantner/ui/components/stable/label";
 import { Check, Choice, Lab, Note, Pick, viewportClass } from "./lab";
+import { ORBIT_HINT, Viewport, createRenderer, letTouchScroll } from "./viewport";
 
 type Shape = "sphere" | "cube" | "torus";
 type Pattern = "none" | "checker" | "stripes" | "dots";
@@ -140,7 +141,8 @@ export function MaterialTextureLab() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = createRenderer(canvas);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -151,6 +153,7 @@ export function MaterialTextureLab() {
     const controls = new OrbitControls(camera, canvas);
     controls.enableDamping = true;
     controls.target.set(0, 0.1, 0);
+    letTouchScroll(canvas);
     controls.update();
 
     scene.add(new THREE.HemisphereLight(0xe6efff, 0x273044, 2.1));
@@ -227,11 +230,13 @@ export function MaterialTextureLab() {
       title="Surface"
       viewport={
         <>
-          <canvas
-            ref={canvasRef}
-            className={viewportClass}
-            aria-label="Interactive material and texture preview"
-          />
+          <Viewport hint={ORBIT_HINT}>
+            <canvas
+              ref={canvasRef}
+              className={viewportClass}
+              aria-label="Interactive material and texture preview"
+            />
+          </Viewport>
           <Choice
             label="Shape"
             hideLabel

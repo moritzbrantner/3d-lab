@@ -6,6 +6,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { ANATOMY_STEPS, MINIMAL_MODEL_GLTF } from "@/lib/model-pipeline";
 import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { Lab, Note, viewportClass } from "./lab";
+import { Viewport, createRenderer, prefersReducedMotion } from "./viewport";
+import { cn } from "@moritzbrantner/ui/lib/cn";
 
 export function ModelPipelineLab() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -20,7 +22,8 @@ export function ModelPipelineLab() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = createRenderer(canvas);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -38,6 +41,7 @@ export function ModelPipelineLab() {
     let frameId = 0;
     let disposed = false;
     const clock = new THREE.Clock();
+    const speed = prefersReducedMotion() ? 0 : 0.42;
 
     const resize = () => {
       const width = Math.max(canvas.clientWidth, 1);
@@ -67,7 +71,7 @@ export function ModelPipelineLab() {
 
     const render = () => {
       const delta = clock.getDelta();
-      if (root) root.rotation.y += delta * 0.42;
+      if (root) root.rotation.y += delta * speed;
       renderer.render(scene, camera);
       frameId = requestAnimationFrame(render);
     };
@@ -93,11 +97,13 @@ export function ModelPipelineLab() {
       title="One triangle and every reference behind it"
       viewport={
         <>
-          <canvas
-            ref={canvasRef}
-            className={viewportClass}
-            aria-label="Rotating triangle loaded from the minimal glTF asset"
-          />
+          <Viewport>
+            <canvas
+              ref={canvasRef}
+              className={cn(viewportClass, "touch-auto")}
+              aria-label="Rotating triangle loaded from the minimal glTF asset"
+            />
+          </Viewport>
           <p role="status" className="text-sm text-muted-foreground">
             {loadState === "loading" && "Parsing the glTF file"}
             {loadState === "loaded" && "Loaded with GLTFLoader"}

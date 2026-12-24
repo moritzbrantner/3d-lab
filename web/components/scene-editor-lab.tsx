@@ -41,6 +41,7 @@ import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { Input } from "@moritzbrantner/ui/components/stable/input";
 import { Surface, SurfaceContent } from "@moritzbrantner/ui/shell";
 import { Choice, viewportClass } from "./lab";
+import { Viewport, createRenderer } from "./viewport";
 
 type Axis = 0 | 1 | 2;
 
@@ -70,6 +71,17 @@ const AXES: readonly [label: string, axis: Axis][] = [
 
 const GIZMO_MODES: readonly EditorGizmoMode[] = ["translate", "rotate", "scale"];
 const GIZMO_SPACES: readonly EditorGizmoSpace[] = ["local", "world"];
+const GIZMO_MODE_HELP: Record<EditorGizmoMode, string> = {
+  translate: "Move the selection along an axis",
+  rotate: "Turn the selection around an axis",
+  scale: "Stretch the selection along an axis",
+};
+const GIZMO_SPACE_HELP: Record<EditorGizmoSpace, string> = {
+  local: "Use the axes of the selection",
+  world: "Use the axes of the scene",
+};
+const EDITOR_HINT =
+  "Click a part or a white dot to select it, then drag its colored handles. Drag anywhere else to turn the view.";
 
 function toDegrees(value: number): number {
   return (value * 180) / Math.PI;
@@ -246,7 +258,8 @@ export function SceneEditorLab() {
     const initialScene = initialSceneRef.current;
     if (!canvas || !initialScene) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = createRenderer(canvas);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
 
@@ -723,7 +736,7 @@ export function SceneEditorLab() {
                   value: mode,
                   label: capitalize(mode),
                   disabled: blocked || gizmoDragging,
-                  title: blocked ? "A vertex only has a position" : undefined,
+                  title: blocked ? "A vertex only has a position" : GIZMO_MODE_HELP[mode],
                 };
               })}
               onChange={setGizmoMode}
@@ -738,7 +751,7 @@ export function SceneEditorLab() {
                   value: space,
                   label: capitalize(space),
                   disabled: blocked || gizmoDragging,
-                  title: blocked ? "Scale uses local axes" : undefined,
+                  title: blocked ? "Scale uses local axes" : GIZMO_SPACE_HELP[space],
                 };
               })}
               onChange={setGizmoSpace}
@@ -766,11 +779,13 @@ export function SceneEditorLab() {
               </Button>
             </div>
           </div>
-          <canvas
-            ref={canvasRef}
-            className={viewportClass}
-            aria-label="Interactive 3D scene editor with local/world transform gizmos, mesh picking, and vertex handles."
-          />
+          <Viewport hint={EDITOR_HINT}>
+            <canvas
+              ref={canvasRef}
+              className={viewportClass}
+              aria-label="Interactive 3D scene editor with local/world transform gizmos, mesh picking, and vertex handles."
+            />
+          </Viewport>
           <div className="flex flex-wrap items-center gap-1.5">
             {toggle("Vertex handles", showVertices, () => setShowVertices((value) => !value))}
             {toggle("Wireframe", wireframe, () => setWireframe((value) => !value))}
@@ -855,6 +870,13 @@ export function SceneEditorLab() {
                   </Button>
                 ) : null}
               </div>
+              {selectedVertexIndex === null ? (
+                <p className="text-sm text-muted-foreground">
+                  {showVertices
+                    ? "Click a white dot in the view to move one corner of the mesh."
+                    : "Turn on Vertex handles, then click a dot in the view."}
+                </p>
+              ) : null}
               {selectedVertex ? (
                 <VectorEditor
                   label="Local position"
