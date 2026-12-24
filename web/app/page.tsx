@@ -3,7 +3,8 @@ import { ThreeLab } from "@/components/three-lab";
 import { LabPage } from "@/components/lab";
 
 export const metadata: Metadata = {
-  title: "Lessons",
+  // The layout's title template does not reach the page beside it.
+  title: { absolute: "Lessons · 3D Lab" },
   description:
     "Interactive lessons on vertices, triangles, transforms, cameras, lighting and animation.",
 };
