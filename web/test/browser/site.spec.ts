@@ -108,6 +108,22 @@ test("the renderer page links to both benchmarks", async ({ page }) => {
   await expect(page.getByTestId("topology-renderer-canary-status")).toHaveText("Status: done");
 });
 
+test("the lessons can be walked through in order", async ({ page }) => {
+  await openScene(page, "./");
+  const previous = page.getByRole("button", { name: "Previous lesson" });
+  const next = page.getByRole("button", { name: "Next lesson" });
+  await expect(page.getByText("Lesson 1 of 20")).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await next.click();
+  await expect(page.getByLabel("Interactive 3D view for Vertices")).toBeVisible();
+  await expect(page.getByText("Lesson 2 of 20")).toBeVisible();
+  await previous.click();
+  await expect(page.getByLabel("Interactive 3D view for Coordinate systems")).toBeVisible();
+  await page.goto("./?lesson=gltf-animation");
+  await expect(page.getByText("Lesson 20 of 20")).toBeVisible();
+  await expect(next).toBeDisabled();
+});
+
 test("the page links to the other labs", async ({ page }) => {
   await page.goto("./");
   await page.getByRole("button", { name: "Labs" }).click();
