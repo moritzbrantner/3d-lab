@@ -10,5 +10,5 @@ meshopt = "=0.7.0"
 three-d-core = { path = "../three-d-core" }
 
 [dev-dependencies]
-proptest = { version = "=1.11.0", default-features = false, features = ["std"] }
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 serde_json = "=1.0.157"
