@@ -10,5 +10,5 @@ three-d-animation = { path = "../three-d-animation" }
 three-d-core = { path = "../three-d-core" }
 
 [dev-dependencies]
-proptest = { version = "=1.11.0", default-features = false, features = ["std"] }
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
 three-d-camera = { path = "../three-d-camera" }
