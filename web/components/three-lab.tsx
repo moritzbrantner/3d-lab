@@ -387,6 +387,36 @@ function LinkedLab() {
   );
 }
 
+/** Where the visitor is in the course, and the way to the lessons beside it. */
+function LessonSteps({ lessonId, choose }: { lessonId: LessonId; choose(id: LessonId): void }) {
+  const index = lessons.findIndex(({ id }) => id === lessonId);
+  const step = (label: string, to: number) => {
+    const lesson = lessons[to];
+    return (
+      <Button
+        size="sm"
+        variant="outline"
+        className="min-h-10"
+        aria-label={`${label} lesson`}
+        title={lesson?.title}
+        disabled={!lesson}
+        onClick={() => choose(lesson.id)}
+      >
+        {label}
+      </Button>
+    );
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <p aria-live="polite" className="mr-auto text-sm text-muted-foreground tabular-nums">
+        Lesson {index + 1} of {lessons.length}
+      </p>
+      {step("Previous", index - 1)}
+      {step("Next", index + 1)}
+    </div>
+  );
+}
+
 function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: LessonId): void }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<SceneRuntime | null>(null);
@@ -623,7 +653,7 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
 
   return (
     <Surface aria-label="Interactive 3D fundamentals lab">
-      <SurfaceContent className="grid grid-cols-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] xl:grid-cols-[14rem_minmax(0,1fr)_20rem]">
+      <SurfaceContent className="grid grid-cols-1 gap-6 lg:grid-cols-[14rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr] xl:grid-cols-[14rem_minmax(0,1fr)_20rem] xl:grid-rows-none">
         <div className="lg:hidden">
           <Pick
             label="Lesson"
@@ -638,10 +668,10 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
           </Pick>
         </div>
         <nav
-          className="hidden max-h-[46rem] content-start gap-0.5 overflow-y-auto lg:grid"
+          className="hidden content-start gap-0.5 lg:row-span-2 lg:grid xl:row-span-1"
           aria-label="3D lessons"
         >
-          {lessons.map((entry) => (
+          {lessons.map((entry, index) => (
             <Button
               key={entry.id}
               size="sm"
@@ -650,12 +680,19 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
               aria-pressed={entry.id === lessonId}
               onClick={() => choose(entry.id)}
             >
+              <span
+                aria-hidden="true"
+                className="w-5 shrink-0 text-right text-muted-foreground tabular-nums"
+              >
+                {index + 1}
+              </span>
               {entry.title}
             </Button>
           ))}
         </nav>
 
         <div className="grid min-w-0 content-start gap-4">
+          <LessonSteps lessonId={lessonId} choose={choose} />
           <div>
             <h2 className="text-lg font-medium">{lesson.title}</h2>
             <p className="text-sm text-muted-foreground">{lesson.summary}</p>
