@@ -16,6 +16,13 @@ import {
 } from "@/lib/character-rig";
 import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { Check, Choice, Lab, Note, viewportClass } from "./lab";
+import {
+  ORBIT_HINT,
+  Viewport,
+  createRenderer,
+  letTouchScroll,
+  prefersReducedMotion,
+} from "./viewport";
 
 type Runtime = ReturnType<typeof buildCharacterModel> & {
   renderer: THREE.WebGLRenderer;
@@ -101,7 +108,8 @@ export function CharacterRigLab() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = createRenderer(canvas);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
@@ -112,6 +120,7 @@ export function CharacterRigLab() {
     controls.enableDamping = true;
     // Frame the full 4.65-unit character, not only its hips.
     controls.target.set(0, 2.3, 0);
+    letTouchScroll(canvas);
     controls.update();
     scene.add(new THREE.HemisphereLight(0xe6efff, 0x263044, 2.3));
     const key = new THREE.DirectionalLight(0xffffff, 3.4);
@@ -154,6 +163,10 @@ export function CharacterRigLab() {
       ...character,
     };
     runtimeRef.current = runtime;
+    if (prefersReducedMotion()) {
+      stateRef.current = { ...stateRef.current, playing: false };
+      setState({ ...stateRef.current });
+    }
     applyPose(runtime, stateRef.current);
     let previous = performance.now();
     let lastUiUpdate = previous;
@@ -196,11 +209,13 @@ export function CharacterRigLab() {
       id="character-rig-heading"
       title="Animated character"
       viewport={
-        <canvas
-          ref={canvasRef}
-          className={viewportClass}
-          aria-label="Interactive animated humanoid rig"
-        />
+        <Viewport hint={ORBIT_HINT}>
+          <canvas
+            ref={canvasRef}
+            className={viewportClass}
+            aria-label="Interactive animated humanoid rig"
+          />
+        </Viewport>
       }
       controls={
         <>

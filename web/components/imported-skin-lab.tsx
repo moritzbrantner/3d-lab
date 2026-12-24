@@ -12,6 +12,13 @@ import {
 } from "@/lib/imported-skin";
 import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { Facts, Lab, Note, viewportClass } from "./lab";
+import {
+  ORBIT_HINT,
+  Viewport,
+  createRenderer,
+  letTouchScroll,
+  prefersReducedMotion,
+} from "./viewport";
 
 type Runtime = ImportedSkinnedModel & {
   renderer: THREE.WebGLRenderer;
@@ -63,7 +70,8 @@ export function ImportedSkinLab() {
 
     void (async () => {
       try {
-        const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+        const renderer = createRenderer(canvas);
+        if (!renderer) return;
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const scene = new THREE.Scene();
@@ -77,6 +85,7 @@ export function ImportedSkinLab() {
         const controls = new OrbitControls(camera, canvas);
         controls.enableDamping = true;
         controls.target.set(0, 1, 0);
+        letTouchScroll(canvas);
         controls.update();
 
         const imported = await loadImportedSkinnedGltf(SIMPLE_SKIN_FIXTURE_URL);
@@ -121,7 +130,7 @@ export function ImportedSkinLab() {
           frameId: 0,
           resizeObserver,
           time: 0,
-          playing: true,
+          playing: !prefersReducedMotion(),
         };
         runtimeRef.current = runtime;
         canvas.dataset.importedReady = "true";
@@ -132,6 +141,7 @@ export function ImportedSkinLab() {
         canvas.dataset.materialDraws = String(imported.materialDraws);
         canvas.dataset.skinIndexBytes = String(imported.skinIndexBytesPerVertex);
         setDuration(clip.duration);
+        setPlaying(runtime.playing);
         setReady(true);
 
         let previous = performance.now();
@@ -177,11 +187,16 @@ export function ImportedSkinLab() {
       title="The same skinning with an imported file"
       viewport={
         <>
-          <canvas
-            ref={canvasRef}
-            className={viewportClass}
-            aria-label="Imported Khronos SimpleSkin animation"
-          />
+          <Viewport
+            hint={ORBIT_HINT}
+            loading={ready || error ? undefined : "Loading the glTF file"}
+          >
+            <canvas
+              ref={canvasRef}
+              className={viewportClass}
+              aria-label="Imported Khronos SimpleSkin animation"
+            />
+          </Viewport>
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}

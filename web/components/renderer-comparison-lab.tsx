@@ -15,6 +15,7 @@ import {
 import { Surface, SurfaceContent, SurfaceHeader, SurfaceTitle } from "@moritzbrantner/ui/shell";
 import { cn } from "@moritzbrantner/ui/lib/cn";
 import { Facts, Lab, Note, Notes, viewportClass } from "./lab";
+import { Viewport, createRenderer, prefersReducedMotion } from "./viewport";
 
 const comparisonRows = [
   {
@@ -65,7 +66,8 @@ export function RendererComparisonLab() {
     camera.position.set(2.7, 2.0, 3.1);
     camera.lookAt(0, 0, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = createRenderer(viewport);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     viewport.appendChild(renderer.domElement);
@@ -91,9 +93,10 @@ export function RendererComparisonLab() {
     resizeObserver.observe(viewport);
     resize();
 
+    const step = prefersReducedMotion() ? 0 : 0.004;
     let frame = 0;
     const animate = () => {
-      cube.rotation.y += 0.004;
+      cube.rotation.y += step;
       cube.rotation.x = -0.22;
       renderer.render(scene, camera);
       frame = requestAnimationFrame(animate);
@@ -118,12 +121,14 @@ export function RendererComparisonLab() {
         id="same-mesh-heading"
         title="Three.js"
         viewport={
-          <div
-            ref={viewportRef}
-            className={cn(viewportClass, "h-80 sm:h-80 [&_canvas]:size-full")}
-            role="img"
-            aria-label="Three.js rendering of the shared indexed cube"
-          />
+          <Viewport>
+            <div
+              ref={viewportRef}
+              className={cn(viewportClass, "touch-auto h-80 sm:h-80 [&_canvas]:size-full")}
+              role="img"
+              aria-label="Three.js rendering of the shared indexed cube"
+            />
+          </Viewport>
         }
         controls={
           <>

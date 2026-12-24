@@ -34,6 +34,7 @@ import {
 import type { Vec3 } from "@/lib/mesh";
 import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { Choice, Facts, Lab, Pick, viewportClass } from "./lab";
+import { Viewport, createRenderer } from "./viewport";
 import { PrecisionRange } from "./PrecisionRange";
 
 type SelectionMode = "face" | "edge";
@@ -202,7 +203,8 @@ export function SceneTopologyLab() {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = createRenderer(canvas);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     const scene = new THREE.Scene();
@@ -404,7 +406,7 @@ export function SceneTopologyLab() {
       <Lab
         id="topology-editor-heading"
         title="Cut into the mesh"
-        description="Pick a face or an edge, then split, inset or extrude it."
+        description="Pick a face or an edge, then split, inset or extrude it. This is a copy of the meshes; the scene above keeps its shape."
         viewport={
           <>
             <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
@@ -440,12 +442,20 @@ export function SceneTopologyLab() {
                 </Button>
               </div>
             </div>
-            <canvas
-              ref={canvasRef}
-              className={viewportClass}
-              tabIndex={0}
-              aria-label="Topology editor viewport. Orbit the mesh and click a face or edge to select it."
-            />
+            <Viewport
+              hint={
+                selectionMode === "face"
+                  ? "Click a triangle to select it. Drag to turn the view."
+                  : "Click near an edge to select it. Drag to turn the view."
+              }
+            >
+              <canvas
+                ref={canvasRef}
+                className={viewportClass}
+                tabIndex={0}
+                aria-label="Topology editor viewport. Orbit the mesh and click a face or edge to select it."
+              />
+            </Viewport>
           </>
         }
         controls={

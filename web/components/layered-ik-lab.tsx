@@ -15,6 +15,7 @@ import {
 import { PrecisionRange } from "./PrecisionRange";
 import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { Choice, Facts, Lab, Note, viewportClass } from "./lab";
+import { ORBIT_HINT, Viewport, createRenderer } from "./viewport";
 
 const FIGURE_URL = "../fixtures/rigged-figure.glb";
 const FIGURE_PIN = {
@@ -157,12 +158,11 @@ export function LayeredIkLab() {
           return;
         }
 
-        const renderer = new THREE.WebGLRenderer({
-          canvas,
-          antialias: true,
-          alpha: true,
-          preserveDrawingBuffer: true,
-        });
+        const renderer = createRenderer(canvas, { preserveDrawingBuffer: true });
+        if (!renderer) {
+          asset.dispose();
+          return;
+        }
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
         const scene = new THREE.Scene();
@@ -330,11 +330,16 @@ export function LayeredIkLab() {
       description="Drag a marker. Rust corrects foot, hand and head in that order and leaves the clip untouched."
       viewport={
         <>
-          <canvas
-            ref={canvasRef}
-            className={viewportClass}
-            aria-label="RiggedFigure with layered IK targets"
-          />
+          <Viewport
+            hint={ORBIT_HINT}
+            loading={settings || error ? undefined : "Loading the character"}
+          >
+            <canvas
+              ref={canvasRef}
+              className={viewportClass}
+              aria-label="RiggedFigure with layered IK targets"
+            />
+          </Viewport>
           {error ? (
             <p role="alert" className="text-sm text-destructive">
               {error}

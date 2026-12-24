@@ -29,6 +29,7 @@ import {
 } from "@moritzbrantner/ui/components/stable/table";
 import { cn } from "@moritzbrantner/ui/lib/cn";
 import { Check, Choice, Facts, Lab, Note, viewportClass } from "./lab";
+import { Viewport, createRenderer } from "./viewport";
 
 const range = distanceRange(evidence);
 const budgets = pixelBudgets(evidence);
@@ -36,7 +37,9 @@ const hysteresisOptions = hysteresisPercents(evidence);
 const reduce = (state: LodLabState, action: LodLabAction) => reduceLodLab(evidence, state, action);
 const tallestViewport = viewportHeights(evidence).at(-1)!;
 /** Space the canvas may take; the canvas then snaps to a Rust-evaluated height within it. */
-const availableViewportHeight = () => Math.round(window.innerHeight * 0.72);
+/** On a phone the controls are below the view, so leave room to see both. */
+const availableViewportHeight = () =>
+  Math.round(window.innerHeight * (window.innerWidth < 640 ? 0.45 : 0.72));
 const formatPixels = (value: number) => (value < 10 ? value.toFixed(2) : value.toFixed(1));
 
 function SwitchList({
@@ -102,7 +105,8 @@ export function ScreenSpaceLodLab() {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    const renderer = createRenderer(canvas);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setScissorTest(true);
@@ -259,14 +263,19 @@ export function ScreenSpaceLodLab() {
       controlsLabel="LOD inspector"
       viewport={
         <>
-          <canvas
-            ref={canvasRef}
-            className={cn(viewportClass, "box-content h-auto w-[calc(100%-2px)] sm:h-auto")}
-            tabIndex={0}
-            style={{ height: state.viewportHeight }}
-            data-evidence-height={state.viewportHeight}
-            aria-label={`Displaced sphere at distance ${distance}, showing LOD ${state.shownLevel}. Drag to orbit, scroll or press plus and minus to change distance.`}
-          />
+          <Viewport hint="Drag to turn the view. The mouse wheel and Camera distance move it closer or away.">
+            <canvas
+              ref={canvasRef}
+              className={cn(
+                viewportClass,
+                "box-content h-auto w-[calc(100%-2px)] touch-pan-y sm:h-auto",
+              )}
+              tabIndex={0}
+              style={{ height: state.viewportHeight }}
+              data-evidence-height={state.viewportHeight}
+              aria-label={`Displaced sphere at distance ${distance}, showing LOD ${state.shownLevel}. Drag to orbit, scroll or press plus and minus to change distance.`}
+            />
+          </Viewport>
           {compare ? (
             <p className="flex justify-between text-sm text-muted-foreground">
               <span>Source L0</span>

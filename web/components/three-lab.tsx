@@ -28,6 +28,13 @@ import { Button } from "@moritzbrantner/ui/components/stable/button";
 import { cn } from "@moritzbrantner/ui/lib/cn";
 import { Surface, SurfaceContent, useShowcaseTheme } from "@moritzbrantner/ui/shell";
 import { Choice, Facts, Note, Pick, viewportClass } from "./lab";
+import {
+  ORBIT_HINT,
+  Viewport,
+  createRenderer,
+  letTouchScroll,
+  prefersReducedMotion,
+} from "./viewport";
 
 type TransformState = {
   rotateY: number;
@@ -491,6 +498,12 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
   };
 
   useEffect(() => {
+    if (!prefersReducedMotion()) return;
+    setAnimationEnabled(false);
+    setAdvancedState((current) => ({ ...current, gltfPlaying: false }));
+  }, []);
+
+  useEffect(() => {
     animationEnabledRef.current = animationEnabled;
   }, [animationEnabled]);
 
@@ -523,7 +536,8 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
 
     const scene = new THREE.Scene();
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = createRenderer(viewport);
+    if (!renderer) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     viewport.appendChild(renderer.domElement);
@@ -542,6 +556,7 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
     orthographicControls.enableDamping = true;
     orthographicControls.target.copy(perspectiveControls.target);
     orthographicControls.enabled = false;
+    letTouchScroll(renderer.domElement);
 
     const ambient = new THREE.AmbientLight(0xffffff, 1.4);
     const directional = new THREE.DirectionalLight(0xffffff, 3.4);
@@ -682,12 +697,14 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
             <h2 className="text-lg font-medium">{lesson.title}</h2>
             <p className="text-sm text-muted-foreground">{lesson.summary}</p>
           </div>
-          <div
-            ref={viewportRef}
-            role="group"
-            className={cn(viewportClass, "[&_canvas]:size-full")}
-            aria-label={`Interactive 3D view for ${lesson.title}`}
-          />
+          <Viewport hint={ORBIT_HINT}>
+            <div
+              ref={viewportRef}
+              role="group"
+              className={cn(viewportClass, "touch-pan-y [&_canvas]:size-full")}
+              aria-label={`Interactive 3D view for ${lesson.title}`}
+            />
+          </Viewport>
 
           {lessonId === "transforms" && (
             <div
