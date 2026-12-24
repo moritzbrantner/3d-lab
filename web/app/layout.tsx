@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { showcaseThemeScript } from "@moritzbrantner/ui/server";
+import { labCatalog, showcaseMetadata, showcaseThemeScript } from "@moritzbrantner/ui/server";
 import { SiteFrame } from "@/components/site-frame";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: { default: "3D Lab", template: "%s | 3D Lab" },
-  description:
-    "Interactive lessons on vertices, triangles, transforms, cameras, lighting and animation.",
-};
+export const metadata: Metadata = showcaseMetadata(labCatalog, "3d-lab");
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
