@@ -45,7 +45,7 @@
     "dist:git": "bun scripts/publish-renderer-dist.ts"
   },
   "dependencies": {
-    "three": "0.187.0"
+    "three": "0.188.0"
   },
   "devDependencies": {
     "playwright": "1.66.1"
