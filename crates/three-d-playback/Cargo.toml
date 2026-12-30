@@ -10,5 +10,5 @@ three-d-animation = { path = "../three-d-animation" }
 
 [dev-dependencies]
 proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
-serde_json = "=1.0.157"
+serde_json = "=1.0.158"
 three-d-core = { path = "../three-d-core" }
