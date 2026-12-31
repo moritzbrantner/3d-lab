@@ -20,8 +20,9 @@ const source = "https://github.com/moritzbrantner/3d-lab/blob/main";
 const number = new Intl.NumberFormat("en-US", { maximumFractionDigits: 1 });
 
 export function Benchmarks() {
+  // The exported page is the fallback. Nothing keeps a choice there, so it gets no way to take one.
   return (
-    <Suspense fallback={<View show={() => {}} />}>
+    <Suspense fallback={<View show={undefined} />}>
       <LinkedBenchmarks />
     </Suspense>
   );
@@ -32,7 +33,12 @@ function LinkedBenchmarks() {
   return <View id={query.get("workload")} show={(workload) => setQuery({ workload }, "push")} />;
 }
 
-function View({ id, show }: { id?: string | null; show(id: string | undefined): void }) {
+function View(props: {
+  id?: string | null;
+  /** Undefined while nothing could keep a choice: the buttons are then disabled. */
+  show: ((id: string | undefined) => void) | undefined;
+}) {
+  const { id, show } = props;
   const view = benchmarks.find((entry) => entry.id === id) ?? benchmarks[0];
   return (
     <div className="grid grid-cols-1 gap-5">
@@ -41,10 +47,10 @@ function View({ id, show }: { id?: string | null; show(id: string | undefined): 
         hideLabel
         value={view.id}
         options={benchmarks.map(({ id, label }) => ({ value: id, label }))}
-        onChange={(next) => show(next === benchmarks[0].id ? undefined : next)}
+        onChange={show && ((next: string) => show(next === benchmarks[0].id ? undefined : next))}
       />
       <p className="max-w-3xl px-1 leading-7 text-muted-foreground">{view.description}</p>
-      <BenchmarkRun key={view.id} view={view} />
+      <BenchmarkRun key={view.id} view={view} ready={!!show} />
       <p className="flex flex-wrap gap-x-5 gap-y-2 px-1 text-sm">
         <a
           className="text-primary underline underline-offset-4"
@@ -63,8 +69,11 @@ function View({ id, show }: { id?: string | null; show(id: string | undefined): 
   );
 }
 
-/** The button, the chart and the table, which shows the times of a run. */
-function BenchmarkRun({ view }: { view: Benchmark }) {
+/**
+ * The button, the chart and the table, which shows the times of a run.
+ * `ready` is false in the exported page, where a run could not show its times.
+ */
+function BenchmarkRun({ view, ready }: { view: Benchmark; ready: boolean }) {
   const [live, setLive] = useState<Live[]>([]);
   const [running, setRunning] = useState(false);
   const run = async () => {
@@ -97,7 +106,7 @@ function BenchmarkRun({ view }: { view: Benchmark }) {
   return (
     <>
       <div className="flex flex-wrap items-center gap-4">
-        <Button disabled={running} onClick={run}>
+        <Button disabled={!ready || running} onClick={run}>
           Run in this browser
         </Button>
         <p role="status" className="text-sm">

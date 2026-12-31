@@ -36,6 +36,38 @@ test("a lesson can be chosen and changes the notes", async ({ page, isMobile }) 
   await expect(page.getByLabel("Interactive 3D view for Vertices")).toBeVisible();
 });
 
+const early = [
+  ["./", "Vertices", "?lesson=vertices"],
+  ["benchmarks/", "Sending it to the GPU", "?workload=uploads"],
+] as const;
+for (const [address, name, query] of early) {
+  test(`a choice made before the scripts arrive is kept: ${name}`, async ({ page, isMobile }) => {
+    // As on a slow connection, the page is only its HTML until its scripts are let through.
+    let deliver = () => {};
+    const late = new Promise<void>((resolve) => (deliver = resolve));
+    await page.route(/\.js$/, async (route) => {
+      await late;
+      await route.continue();
+    });
+    await page.goto(address, { waitUntil: "commit" });
+    const main = page.getByRole("main");
+    // A phone shows the lessons as a list, a wide screen as buttons.
+    const list = address === "./" && isMobile;
+    const control = list
+      ? main.getByRole("combobox", { name: "Lesson", exact: true })
+      : main.getByRole("button", { name, exact: true });
+    // The visitor chooses at once. The control may make them wait for the scripts, but not forget.
+    const chosen = list ? control.selectOption(name) : control.click();
+    await Promise.race([chosen, expect(control).toBeDisabled()]);
+    deliver();
+    await chosen;
+    await expect(page).toHaveURL((url) => url.search === query);
+    await (list
+      ? expect(control).toHaveValue(query.split("=")[1]!)
+      : expect(control).toHaveAttribute("aria-pressed", "true"));
+  });
+}
+
 test("without WebGL a page says so and keeps its text and controls", async ({ page }) => {
   await page.addInitScript(() => {
     HTMLCanvasElement.prototype.getContext = () => null;

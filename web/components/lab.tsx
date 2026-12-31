@@ -76,9 +76,11 @@ export function Choice<T extends string | number>(props: {
   hideLabel?: boolean;
   value: T | null;
   options: readonly { value: T; label: string; disabled?: boolean; title?: string }[];
-  onChange: (value: T) => void;
+  /** Undefined while nothing could keep a choice: the buttons are then disabled. */
+  onChange: ((value: T) => void) | undefined;
   className?: string;
 }) {
+  const { onChange } = props;
   const id = useId();
   return (
     <div className={cn("grid gap-2", props.className)}>
@@ -92,9 +94,9 @@ export function Choice<T extends string | number>(props: {
             size="sm"
             variant={option.value === props.value ? "default" : "outline"}
             aria-pressed={option.value === props.value}
-            disabled={option.disabled}
+            disabled={option.disabled || !onChange}
             title={option.title}
-            onClick={() => props.onChange(option.value)}
+            onClick={onChange && (() => onChange(option.value))}
           >
             {option.label}
           </Button>

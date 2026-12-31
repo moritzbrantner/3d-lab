@@ -369,8 +369,9 @@ function buildLessonScene(
 
 /** The address names the lesson, so it can be linked and Back returns to it. */
 export function ThreeLab() {
+  // The exported page is the fallback. Nothing keeps a choice there, so it gets no way to take one.
   return (
-    <Suspense fallback={<LessonLab lessonId="coordinates" choose={() => {}} />}>
+    <Suspense fallback={<LessonLab lessonId="coordinates" choose={undefined} />}>
       <LinkedLab />
     </Suspense>
   );
@@ -387,8 +388,11 @@ function LinkedLab() {
   );
 }
 
+/** Undefined while nothing could keep a choice: what chooses a lesson is then disabled. */
+type Choose = ((id: LessonId) => void) | undefined;
+
 /** Where the visitor is in the course, and the way to the lessons beside it. */
-function LessonSteps({ lessonId, choose }: { lessonId: LessonId; choose(id: LessonId): void }) {
+function LessonSteps({ lessonId, choose }: { lessonId: LessonId; choose: Choose }) {
   const index = lessons.findIndex(({ id }) => id === lessonId);
   const step = (label: string, to: number) => {
     const lesson = lessons[to];
@@ -399,8 +403,8 @@ function LessonSteps({ lessonId, choose }: { lessonId: LessonId; choose(id: Less
         className="min-h-10"
         aria-label={`${label} lesson`}
         title={lesson?.title}
-        disabled={!lesson}
-        onClick={() => choose(lesson.id)}
+        disabled={!lesson || !choose}
+        onClick={choose && (() => choose(lesson.id))}
       >
         {label}
       </Button>
@@ -417,7 +421,7 @@ function LessonSteps({ lessonId, choose }: { lessonId: LessonId; choose(id: Less
   );
 }
 
-function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: LessonId): void }) {
+function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose: Choose }) {
   const viewportRef = useRef<HTMLDivElement>(null);
   const runtimeRef = useRef<SceneRuntime | null>(null);
   const animationEnabledRef = useRef(true);
@@ -658,7 +662,8 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
           <Pick
             label="Lesson"
             value={lessonId}
-            onChange={(event) => choose(event.target.value as LessonId)}
+            disabled={!choose}
+            onChange={choose && ((event) => choose(event.target.value as LessonId))}
           >
             {lessons.map((entry) => (
               <option key={entry.id} value={entry.id}>
@@ -678,7 +683,8 @@ function LessonLab({ lessonId, choose }: { lessonId: LessonId; choose(id: Lesson
               variant={entry.id === lessonId ? "secondary" : "ghost"}
               className="h-auto justify-start py-2 text-left whitespace-normal"
               aria-pressed={entry.id === lessonId}
-              onClick={() => choose(entry.id)}
+              disabled={!choose}
+              onClick={choose && (() => choose(entry.id))}
             >
               <span
                 aria-hidden="true"
