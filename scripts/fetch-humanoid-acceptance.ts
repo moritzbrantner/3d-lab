@@ -5,7 +5,7 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 const output = resolve(process.argv[2] ?? "target/humanoid-rolling");
-const releases = "https://github.com/moritzbrantner/asset-tooling/releases/download/";
+const releases = "https://github.com/moenarch-games/kit-characters/releases/download/";
 const base = `${releases}humanoid-body-male/`;
 const equipmentBase = `${releases}humanoid-equipment/`;
 const ITEMS = ["equipment.sword.arming", "equipment.shield.heater"];
